@@ -15,7 +15,7 @@ router.get("/umsatz/summary", (req, res) => {
 
 router.get("/umsatz/bonpos", (req, res) => {
   try {
-    const bonpos = parseBonpos(50);
+    const bonpos = parseBonpos(12);
     res.json(bonpos);
   } catch (err) {
     req.log.error({ err }, "Error parsing bonpos");
