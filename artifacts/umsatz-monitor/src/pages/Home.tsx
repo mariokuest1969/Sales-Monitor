@@ -15,7 +15,7 @@ export default function Home() {
     query: { refetchInterval: 10000, queryKey: getGetUmsatzStatusQueryKey() } 
   });
 
-  const isEmpty = !isSummaryLoading && (!summary || summary.brutto === 0);
+  const isEmpty = !isSummaryLoading && (!summary || (summary.brutto === 0 && summary.umsatzfrei === 0 && summary.countOfBill === 0));
 
   return (
     <div className="min-h-screen bg-background text-foreground p-6 font-sans flex flex-col">
@@ -231,7 +231,7 @@ export default function Home() {
                           <span>{pos.category}</span>
                         </div>
                         <div className="text-[10px] text-muted-foreground border border-border/60 px-1.5 rounded">
-                          {pos.vatGroup === 1 ? '19%' : '7%'} MwSt
+                          {pos.vatGroup === 1 ? '19%' : pos.vatGroup === 2 ? '7%' : 'Stfr.'} MwSt
                         </div>
                       </div>
                     </div>
