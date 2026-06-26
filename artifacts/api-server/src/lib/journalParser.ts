@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { getDropboxCachePath, getDropboxSourcePath } from "./dropboxSync";
 
 export interface UmsatzSummary {
   restaurant: string;
@@ -42,7 +43,7 @@ export interface UmsatzStatus {
 }
 
 function getFilePath(): string {
-  return process.env["JOURNAL_FILE_PATH"] ?? "/home/runner/workspace/rocJournalTemp.txt";
+  return getDropboxCachePath() ?? process.env["JOURNAL_FILE_PATH"] ?? "/home/runner/workspace/rocJournalTemp.txt";
 }
 
 function parseGermanNumber(value: string): number {
@@ -68,14 +69,16 @@ function readLines(): string[] {
 
 export function getUmsatzStatus(): UmsatzStatus {
   const filePath = getFilePath();
+  // Show the Dropbox source path in the UI when Dropbox sync is active
+  const displayPath = getDropboxSourcePath() ?? filePath;
   if (!fs.existsSync(filePath)) {
-    return { fileFound: false, lastModified: null, filePath };
+    return { fileFound: false, lastModified: null, filePath: displayPath };
   }
   const stat = fs.statSync(filePath);
   return {
     fileFound: true,
     lastModified: stat.mtime.toISOString(),
-    filePath,
+    filePath: displayPath,
   };
 }
 
