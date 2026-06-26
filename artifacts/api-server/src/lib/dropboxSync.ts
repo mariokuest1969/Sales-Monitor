@@ -1,5 +1,6 @@
 // Dropbox integration via Replit connectors-sdk
-// Periodically downloads the roc.Kasse journal file from Dropbox and caches it locally.
+// Uses /2/files/get_temporary_link (api.dropboxapi.com) then fetches the content directly,
+// because the download endpoint lives on content.dropboxapi.com which the proxy doesn't route to.
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import fs from "fs";
 import os from "os";
@@ -23,25 +24,36 @@ async function syncFromDropbox(): Promise<void> {
   if (!DROPBOX_PATH) return;
 
   try {
+    // Step 1: get a temporary download link via the metadata API (api.dropboxapi.com)
     // Never cache the client — tokens expire
     const connectors = new ReplitConnectors();
-    const response = await connectors.proxy("dropbox", "/2/files/download", {
+    const linkRes = await connectors.proxy("dropbox", "/2/files/get_temporary_link", {
       method: "POST",
-      headers: {
-        "Dropbox-API-Arg": JSON.stringify({ path: DROPBOX_PATH }),
-      },
-      body: "",
+      body: { path: DROPBOX_PATH },
     });
 
-    if (!response.ok) {
-      const errText = await response.text();
-      logger.warn({ status: response.status, errText }, "Dropbox download failed");
+    if (!linkRes.ok) {
+      const errText = await linkRes.text();
+      logger.warn({ status: linkRes.status, errText }, "Dropbox get_temporary_link failed");
       return;
     }
 
-    const content = await response.text();
+    const linkJson = await linkRes.json() as { link: string; metadata: { server_modified: string } };
+    const { link } = linkJson;
+
+    // Step 2: fetch the actual file content from the temporary link (no auth needed)
+    const contentRes = await fetch(link);
+    if (!contentRes.ok) {
+      logger.warn({ status: contentRes.status }, "Dropbox temporary link fetch failed");
+      return;
+    }
+
+    const content = await contentRes.text();
     fs.writeFileSync(LOCAL_CACHE, content, "utf-8");
-    logger.debug({ dropboxPath: DROPBOX_PATH, localCache: LOCAL_CACHE }, "Dropbox journal synced");
+    logger.info(
+      { dropboxPath: DROPBOX_PATH, modified: linkJson.metadata.server_modified },
+      "Dropbox journal synced"
+    );
   } catch (err) {
     logger.warn({ err }, "Dropbox sync error");
   }
