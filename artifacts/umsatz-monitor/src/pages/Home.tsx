@@ -1,6 +1,6 @@
 import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey } from "@workspace/api-client-react";
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
-import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag } from "lucide-react";
+import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink } from "lucide-react";
 
 export default function Home() {
   const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({ 
@@ -33,6 +33,15 @@ export default function Home() {
             <span className="font-mono">{status?.filePath || 'rocJournalTemp.txt'}</span>
             <span className="text-xs opacity-70 ml-2">({formatTime(status?.lastModified)})</span>
           </div>
+          <a
+            href="https://bonpos-api--mikekuest1.replit.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 text-sm font-medium text-foreground/80 hover:text-foreground bg-muted/20 hover:bg-muted/40 border border-border/50 px-3 py-1.5 rounded-md transition-colors"
+          >
+            <ExternalLink className="w-4 h-4" />
+            Bon Pos Monitor
+          </a>
           <div className="flex items-center gap-2 text-primary font-medium bg-primary/10 border border-primary/20 px-4 py-1.5 rounded-full shadow-[0_0_15px_rgba(245,158,11,0.15)]">
             <span className="relative flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
