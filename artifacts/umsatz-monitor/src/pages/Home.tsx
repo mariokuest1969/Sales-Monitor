@@ -1,6 +1,6 @@
 import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey } from "@workspace/api-client-react";
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
-import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, ChevronRight } from "lucide-react";
+import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag } from "lucide-react";
 
 export default function Home() {
   const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({ 
@@ -158,6 +158,15 @@ export default function Home() {
                     </div>
                     <span className="font-mono font-semibold text-lg">{formatEur(summary?.offene)}</span>
                   </div>
+                  {(summary?.umsatzfrei ?? 0) > 0 && (
+                    <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
+                      <div className="flex items-center gap-3">
+                        <Tag className="w-5 h-5 text-sky-400" />
+                        <span className="font-medium">Steuerfrei</span>
+                      </div>
+                      <span className="font-mono font-semibold text-lg">{formatEur(summary?.umsatzfrei)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 

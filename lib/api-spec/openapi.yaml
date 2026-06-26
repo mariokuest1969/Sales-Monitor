@@ -96,6 +96,7 @@ components:
         - vat7
         - cash
         - offene
+        - umsatzfrei
         - countOfBill
         - countOfGuests
         - averageStayMin
@@ -137,6 +138,9 @@ components:
         offene:
           type: number
           description: Offene Rechnungen
+        umsatzfrei:
+          type: number
+          description: Steuerfreie Umsätze
         countOfBill:
           type: integer
           description: Anzahl Rechnungen

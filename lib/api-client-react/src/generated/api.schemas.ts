@@ -34,6 +34,8 @@ export interface UmsatzSummary {
   cash: number;
   /** Offene Rechnungen */
   offene: number;
+  /** Steuerfreie Umsätze */
+  umsatzfrei: number;
   /** Anzahl Rechnungen */
   countOfBill: number;
   /** Anzahl Gäste */

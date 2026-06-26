@@ -34,6 +34,7 @@ export const GetUmsatzSummaryResponse = zod.object({
   "vat7": zod.number().describe('Steuer 7%'),
   "cash": zod.number().describe('Barzahlungen'),
   "offene": zod.number().describe('Offene Rechnungen'),
+  "umsatzfrei": zod.number().describe('Steuerfreie Umsätze'),
   "countOfBill": zod.number().describe('Anzahl Rechnungen'),
   "countOfGuests": zod.number().describe('Anzahl Gäste'),
   "averageStayMin": zod.number().describe('Durchschnittliche Aufenthaltsdauer in Minuten'),
