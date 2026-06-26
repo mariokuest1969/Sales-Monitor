@@ -1,6 +1,6 @@
-# [Project name]
+# roc.Kasse Umsatz Monitor
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Live-Dashboard für das Lake House Restaurant, das Umsatz und Steueraufteilung aus der roc.Kasse POS-Datei in Echtzeit anzeigt.
 
 ## Run & Operate
 
@@ -22,7 +22,10 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/api-spec/openapi.yaml` — API-Vertrag (Quelle der Wahrheit)
+- `artifacts/api-server/src/lib/journalParser.ts` — Parser für rocJournalTemp.txt
+- `artifacts/api-server/src/routes/umsatz.ts` — Umsatz-API-Routen
+- `artifacts/umsatz-monitor/src/pages/Home.tsx` — Haupt-Dashboard
 
 ## Architecture decisions
 
@@ -30,7 +33,13 @@ _Populate as you build — non-obvious choices a reader couldn't infer from the 
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+Live-Umsatz-Monitor für roc.Kasse POS:
+- Gesamtumsatz (Brutto/Netto/MwSt) in Echtzeit
+- MwSt-Aufschlüsselung: 19% Getränke / 7% Speisen / Steuerfrei
+- Zahlungsstatus: Bar, Offene Rechnungen
+- KPIs: Rechnungen, Gäste, Ø Aufenthaltsdauer
+- Live Bon-Feed (letzte 12 Positionen)
+- Auto-Refresh alle 10 Sekunden
 
 ## User preferences
 
@@ -38,7 +47,9 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Dateipfad zur roc.Kasse Journal-Datei via `JOURNAL_FILE_PATH` konfigurieren (Standard: `/home/runner/workspace/rocJournalTemp.txt`)
+- Steuerfreie Umsätze (`Umsatzfrei`) werden nur angezeigt wenn > 0
+- Bon-Feed zeigt max. 12 letzte Positionen (einstellbar in `umsatz.ts` → `parseBonpos(12)`)
 
 ## Pointers
 
