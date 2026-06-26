@@ -1,0 +1,239 @@
+import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey } from "@workspace/api-client-react";
+import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
+import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, ChevronRight } from "lucide-react";
+
+export default function Home() {
+  const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({ 
+    query: { refetchInterval: 10000, queryKey: getGetUmsatzSummaryQueryKey() } 
+  });
+  
+  const { data: bonpos = [], isLoading: isBonposLoading } = useGetBonpos({ 
+    query: { refetchInterval: 10000, queryKey: getGetBonposQueryKey() } 
+  });
+  
+  const { data: status } = useGetUmsatzStatus({ 
+    query: { refetchInterval: 10000, queryKey: getGetUmsatzStatusQueryKey() } 
+  });
+
+  const isEmpty = !isSummaryLoading && (!summary || summary.brutto === 0);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground p-6 font-sans flex flex-col">
+      {/* Header */}
+      <header className="flex items-center justify-between border-b border-border/60 pb-5 mb-6">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-3">
+            roc.Kasse <span className="text-muted-foreground font-normal text-xl">|</span> 
+            <span className="text-primary">{summary?.restaurant || "Umsatz Monitor"}</span>
+          </h1>
+        </div>
+        <div className="flex items-center gap-8">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/20 px-3 py-1.5 rounded-md border border-border/50">
+            <FileText className="w-4 h-4" />
+            <span className="font-mono">{status?.filePath || 'rocJournalTemp.txt'}</span>
+            <span className="text-xs opacity-70 ml-2">({formatTime(status?.lastModified)})</span>
+          </div>
+          <div className="flex items-center gap-2 text-primary font-medium bg-primary/10 border border-primary/20 px-4 py-1.5 rounded-full shadow-[0_0_15px_rgba(245,158,11,0.15)]">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
+            </span>
+            LIVE
+          </div>
+        </div>
+      </header>
+
+      {isEmpty ? (
+        <div className="flex-1 flex flex-col items-center justify-center text-center animate-in fade-in zoom-in duration-500">
+          <div className="w-24 h-24 bg-muted/20 rounded-full flex items-center justify-center mb-6 border border-border/50">
+            <Coffee className="w-10 h-10 text-muted-foreground" />
+          </div>
+          <h2 className="text-2xl font-semibold text-foreground mb-2">Warte auf erste Buchung</h2>
+          <p className="text-muted-foreground max-w-md">
+            Der Umsatzmonitor ist aktiv und lauscht auf eingehende Kassendaten aus dem Journal.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
+          
+          {/* Main Dashboard Area */}
+          <div className="lg:col-span-8 flex flex-col gap-6">
+            
+            {/* Top Row: Main Revenue Hero */}
+            <div className="grid grid-cols-3 gap-6">
+              <div className="col-span-3 lg:col-span-1 bg-card rounded-xl border border-border p-6 flex flex-col justify-center shadow-lg relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-bl-full -z-10 blur-2xl"></div>
+                <h3 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
+                  <Activity className="w-4 h-4" /> Gesamtumsatz (Brutto)
+                </h3>
+                <div className="text-5xl font-bold font-mono text-foreground tracking-tight">
+                  {formatEur(summary?.brutto)}
+                </div>
+              </div>
+              <div className="col-span-3 lg:col-span-2 grid grid-cols-2 gap-6 bg-card/50 rounded-xl border border-border/50 p-6">
+                <div>
+                  <h3 className="text-sm font-medium text-muted-foreground mb-1">Netto</h3>
+                  <div className="text-3xl font-semibold font-mono text-foreground/90">
+                    {formatEur(summary?.netto)}
+                  </div>
+                </div>
+                <div>
+                  <h3 className="text-sm font-medium text-muted-foreground mb-1">MwSt Gesamt</h3>
+                  <div className="text-3xl font-semibold font-mono text-foreground/90">
+                    {formatEur(summary?.vat)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Middle Row: Tax Breakdown */}
+            <div className="grid grid-cols-2 gap-6">
+              {/* 19% Group (Getränke) */}
+              <div className="bg-card rounded-xl border border-border p-5">
+                <div className="flex justify-between items-center mb-6">
+                  <h3 className="font-medium flex items-center gap-2 text-lg">
+                    <Coffee className="w-5 h-5 text-primary" /> 19% Getränke
+                  </h3>
+                  <div className="text-xs font-mono bg-muted px-2 py-1 rounded text-muted-foreground">Grp. 1</div>
+                </div>
+                <div className="space-y-4">
+                  <div className="flex justify-between items-end border-b border-border/50 pb-3">
+                    <span className="text-sm text-muted-foreground">Brutto</span>
+                    <span className="font-mono text-xl font-medium">{formatEur(summary?.brutto19)}</span>
+                  </div>
+                  <div className="flex justify-between items-end border-b border-border/50 pb-3">
+                    <span className="text-sm text-muted-foreground">Netto</span>
+                    <span className="font-mono text-lg">{formatEur(summary?.netto19)}</span>
+                  </div>
+                  <div className="flex justify-between items-end">
+                    <span className="text-sm text-muted-foreground">Steuer</span>
+                    <span className="font-mono text-lg text-primary/80">{formatEur(summary?.vat19)}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 7% Group (Speisen) */}
+              <div className="bg-card rounded-xl border border-border p-5">
+                <div className="flex justify-between items-center mb-6">
+                  <h3 className="font-medium flex items-center gap-2 text-lg">
+                    <Utensils className="w-5 h-5 text-primary" /> 7% Speisen
+                  </h3>
+                  <div className="text-xs font-mono bg-muted px-2 py-1 rounded text-muted-foreground">Grp. 2</div>
+                </div>
+                <div className="space-y-4">
+                  <div className="flex justify-between items-end border-b border-border/50 pb-3">
+                    <span className="text-sm text-muted-foreground">Brutto</span>
+                    <span className="font-mono text-xl font-medium">{formatEur(summary?.brutto7)}</span>
+                  </div>
+                  <div className="flex justify-between items-end border-b border-border/50 pb-3">
+                    <span className="text-sm text-muted-foreground">Netto</span>
+                    <span className="font-mono text-lg">{formatEur(summary?.netto7)}</span>
+                  </div>
+                  <div className="flex justify-between items-end">
+                    <span className="text-sm text-muted-foreground">Steuer</span>
+                    <span className="font-mono text-lg text-primary/80">{formatEur(summary?.vat7)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Row: Payments & KPIs */}
+            <div className="grid grid-cols-2 gap-6 mt-auto">
+              
+              {/* Payment Methods */}
+              <div className="bg-card rounded-xl border border-border p-5 flex flex-col justify-between">
+                <h3 className="text-sm font-medium text-muted-foreground mb-4">Zahlungsstatus</h3>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
+                    <div className="flex items-center gap-3">
+                      <Banknote className="w-5 h-5 text-emerald-500" />
+                      <span className="font-medium">Barzahlungen</span>
+                    </div>
+                    <span className="font-mono font-semibold text-lg">{formatEur(summary?.cash)}</span>
+                  </div>
+                  <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
+                    <div className="flex items-center gap-3">
+                      <CreditCard className="w-5 h-5 text-amber-500" />
+                      <span className="font-medium">Offene Rechnungen</span>
+                    </div>
+                    <span className="font-mono font-semibold text-lg">{formatEur(summary?.offene)}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* KPIs */}
+              <div className="grid grid-cols-3 gap-3">
+                <div className="bg-card rounded-xl border border-border p-4 flex flex-col items-center justify-center text-center">
+                  <Receipt className="w-5 h-5 text-muted-foreground mb-2" />
+                  <div className="text-2xl font-mono font-bold mb-1">{formatNum(summary?.countOfBill)}</div>
+                  <div className="text-xs text-muted-foreground">Rechnungen</div>
+                </div>
+                <div className="bg-card rounded-xl border border-border p-4 flex flex-col items-center justify-center text-center">
+                  <Users className="w-5 h-5 text-muted-foreground mb-2" />
+                  <div className="text-2xl font-mono font-bold mb-1">{formatNum(summary?.countOfGuests)}</div>
+                  <div className="text-xs text-muted-foreground">Gäste</div>
+                </div>
+                <div className="bg-card rounded-xl border border-border p-4 flex flex-col items-center justify-center text-center">
+                  <Clock className="w-5 h-5 text-muted-foreground mb-2" />
+                  <div className="text-2xl font-mono font-bold mb-1">{formatMinutes(summary?.averageStayMin)}</div>
+                  <div className="text-xs text-muted-foreground">Ø Aufenthalt</div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          {/* Right Column: Live Feed */}
+          <div className="lg:col-span-4 bg-card border border-border rounded-xl flex flex-col overflow-hidden shadow-lg h-[calc(100vh-140px)]">
+            <div className="p-5 border-b border-border bg-muted/10 flex justify-between items-center">
+              <h3 className="font-semibold flex items-center gap-2">
+                <Activity className="w-4 h-4 text-primary" /> Live Bon-Feed
+              </h3>
+              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-md">Letzte {bonpos.length} Pos.</span>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto p-2">
+              {bonpos.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-sm text-muted-foreground italic">
+                  Keine Positionen gefunden
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {bonpos.map((pos, idx) => (
+                    <div 
+                      key={`${pos.bonId}-${pos.timestamp}-${idx}`} 
+                      className="group flex flex-col p-3 hover:bg-muted/30 rounded-lg transition-colors border border-transparent hover:border-border/50 animate-in slide-in-from-right-4 duration-300"
+                      style={{ animationDelay: `${idx * 50}ms` }}
+                    >
+                      <div className="flex justify-between items-start mb-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs text-muted-foreground/70 w-16">{formatTime(pos.timestamp)}</span>
+                          <span className="font-medium text-sm">
+                            <span className="text-primary mr-1">{pos.quantity}x</span> 
+                            {pos.itemName}
+                          </span>
+                        </div>
+                        <div className="font-mono text-sm font-semibold">{formatEur(pos.brutto)}</div>
+                      </div>
+                      <div className="flex justify-between items-center pl-18">
+                        <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                          <span className="bg-muted px-1.5 py-0.5 rounded">Tisch {pos.tableId}</span>
+                          <span>•</span>
+                          <span>{pos.category}</span>
+                        </div>
+                        <div className="text-[10px] text-muted-foreground border border-border/60 px-1.5 rounded">
+                          {pos.vatGroup === 1 ? '19%' : '7%'} MwSt
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+        </div>
+      )}
+    </div>
+  );
+}

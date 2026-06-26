@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Umsatz Monitor"
+version = "1.0.0"
+id = "artifacts/umsatz-monitor"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25429
+
+[services.development]
+run = "pnpm --filter @workspace/umsatz-monitor run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/umsatz-monitor", "run", "build" ]
+publicDir = "artifacts/umsatz-monitor/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25429"
+BASE_PATH = "/"

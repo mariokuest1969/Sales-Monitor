@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: umsatz
+    description: Umsatz Monitor (roc.Kasse)
 paths:
   /healthz:
     get:
@@ -24,6 +26,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /umsatz/summary:
+    get:
+      operationId: getUmsatzSummary
+      tags: [umsatz]
+      summary: Umsatz-Zusammenfassung
+      description: Liest den Summary-Block aus der rocJournalTemp.txt und gibt Umsatz und Steueraufteilung zurück
+      responses:
+        "200":
+          description: Zusammenfassung
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UmsatzSummary"
+
+  /umsatz/bonpos:
+    get:
+      operationId: getBonpos
+      tags: [umsatz]
+      summary: Letzte Bonpositionen
+      description: Gibt die zuletzt gebuchten Bonpositionen zurück
+      responses:
+        "200":
+          description: Bonpositionen-Liste
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Bonpos"
+
+  /umsatz/status:
+    get:
+      operationId: getUmsatzStatus
+      tags: [umsatz]
+      summary: Live-Status
+      description: Gibt den Status der Datei zurück (zuletzt geändert, Anzahl Zeilen)
+      responses:
+        "200":
+          description: Datei-Status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UmsatzStatus"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +81,126 @@ components:
       required:
         - status
 
+    UmsatzSummary:
+      type: object
+      required:
+        - restaurant
+        - brutto
+        - netto
+        - vat
+        - brutto19
+        - netto19
+        - vat19
+        - brutto7
+        - netto7
+        - vat7
+        - cash
+        - offene
+        - countOfBill
+        - countOfGuests
+        - averageStayMin
+        - lastUpdated
+      properties:
+        restaurant:
+          type: string
+          description: Restaurantname
+        brutto:
+          type: number
+          description: Gesamtumsatz brutto
+        netto:
+          type: number
+          description: Gesamtumsatz netto
+        vat:
+          type: number
+          description: Gesamtsteuer
+        brutto19:
+          type: number
+          description: Brutto 19% MwSt
+        netto19:
+          type: number
+          description: Netto 19% MwSt
+        vat19:
+          type: number
+          description: Steuer 19%
+        brutto7:
+          type: number
+          description: Brutto 7% MwSt
+        netto7:
+          type: number
+          description: Netto 7% MwSt
+        vat7:
+          type: number
+          description: Steuer 7%
+        cash:
+          type: number
+          description: Barzahlungen
+        offene:
+          type: number
+          description: Offene Rechnungen
+        countOfBill:
+          type: integer
+          description: Anzahl Rechnungen
+        countOfGuests:
+          type: integer
+          description: Anzahl Gäste
+        averageStayMin:
+          type: number
+          description: Durchschnittliche Aufenthaltsdauer in Minuten
+        lastUpdated:
+          type: string
+          description: Zeitstempel der letzten Dateiänderung (ISO)
+
+    Bonpos:
+      type: object
+      required:
+        - bonId
+        - timestamp
+        - tableId
+        - itemName
+        - quantity
+        - price
+        - vatGroup
+        - brutto
+        - netto
+        - ust
+        - category
+      properties:
+        bonId:
+          type: string
+        timestamp:
+          type: string
+          description: ISO Timestamp
+        tableId:
+          type: string
+        itemName:
+          type: string
+        quantity:
+          type: number
+        price:
+          type: number
+        vatGroup:
+          type: integer
+          description: 1 = 19%, 2 = 7%
+        brutto:
+          type: number
+        netto:
+          type: number
+        ust:
+          type: number
+        category:
+          type: string
+
+    UmsatzStatus:
+      type: object
+      required:
+        - fileFound
+        - lastModified
+        - filePath
+      properties:
+        fileFound:
+          type: boolean
+        lastModified:
+          type: ["string", "null"]
+          description: ISO Zeitstempel der letzten Dateiänderung
+        filePath:
+          type: string
