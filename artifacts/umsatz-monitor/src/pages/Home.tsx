@@ -277,19 +277,56 @@ export default function Home() {
                   SUMUP_API_KEY nicht konfiguriert.
                 </p>
               ) : (
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-muted/20 rounded-lg border border-border/40 p-4">
-                    <div className="text-xs text-muted-foreground mb-1">Kartenumsatz gesamt</div>
-                    <div className="text-3xl font-mono font-bold text-blue-400">
-                      {formatEur(sumupData?.totalAmount ?? 0)}
+                <div className="space-y-4">
+                  {/* Totals */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-muted/20 rounded-lg border border-border/40 p-4">
+                      <div className="text-xs text-muted-foreground mb-1">Kartenumsatz gesamt</div>
+                      <div className="text-3xl font-mono font-bold text-blue-400">
+                        {formatEur(sumupData?.totalAmount ?? 0)}
+                      </div>
+                    </div>
+                    <div className="bg-muted/20 rounded-lg border border-border/40 p-4">
+                      <div className="text-xs text-muted-foreground mb-1">Transaktionen</div>
+                      <div className="text-3xl font-mono font-bold">
+                        {sumupData?.count ?? 0}
+                      </div>
                     </div>
                   </div>
-                  <div className="bg-muted/20 rounded-lg border border-border/40 p-4">
-                    <div className="text-xs text-muted-foreground mb-1">Transaktionen</div>
-                    <div className="text-3xl font-mono font-bold">
-                      {sumupData?.count ?? 0}
+
+                  {/* Transaction journal */}
+                  {(sumupData?.transactions ?? []).length > 0 && (
+                    <div className="border border-border/40 rounded-lg overflow-hidden">
+                      <div className="bg-muted/10 px-3 py-2 text-xs font-medium text-muted-foreground border-b border-border/40">
+                        Transaktions-Journal
+                      </div>
+                      <div className="divide-y divide-border/30">
+                        {[...(sumupData?.transactions ?? [])].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()).map((tx) => (
+                          <div key={tx.id} className="flex items-center justify-between px-3 py-2.5 hover:bg-muted/20 transition-colors">
+                            <div className="flex items-center gap-3">
+                              <span className="font-mono text-xs text-muted-foreground w-16">
+                                {formatTime(tx.timestamp)}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <CreditCard className="w-3.5 h-3.5 text-blue-400/70" />
+                                <span className="text-xs text-muted-foreground capitalize">
+                                  {tx.paymentType ?? "Karte"}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
+                                {tx.status}
+                              </span>
+                              <span className="font-mono font-semibold text-blue-400">
+                                {formatEur(tx.amount)}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
             </div>
