@@ -185,11 +185,11 @@ export default function Home() {
                         <Banknote className="w-5 h-5 text-emerald-400" />
                         <div>
                           <div className="font-medium text-sm">Bar Umsatz</div>
-                          <div className="text-[11px] text-muted-foreground">Brutto − Karte</div>
+                          <div className="text-[11px] text-muted-foreground">Brutto + Steuerfrei − Karte</div>
                         </div>
                       </div>
                       <span className="font-mono font-semibold text-lg text-emerald-400">
-                        {formatEur(Math.max(0, (summary?.brutto ?? 0) - (sumupData?.totalAmount ?? 0)))}
+                        {formatEur(Math.max(0, (summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0) - (sumupData?.totalAmount ?? 0)))}
                       </span>
                     </div>
                   )}
