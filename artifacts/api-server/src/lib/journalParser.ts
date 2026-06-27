@@ -98,11 +98,9 @@ export function parseUmsatzSummary(): UmsatzSummary {
     const parts = line.split("\t");
     if (parts[0] === "roc.Kasse") {
       if (parts[1] === "title1") {
-        restaurant = parts[2]?.trim() ?? "";
+        restaurant = (parts[2]?.trim() ?? "").replace(/\s+UG\s*$/i, "");
       } else if (parts[1] === "title2") {
-        if (restaurant && parts[2]?.trim()) {
-          restaurant += " " + parts[2].trim();
-        }
+        // title2 is the legal suffix (e.g. "UG (haftungsbeschränkt)") — omit from display
       } else if (parts[1] === "summary") {
         const key = parts[2]?.trim();
         const val = parts[3]?.trim();
