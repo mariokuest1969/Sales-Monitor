@@ -5,17 +5,26 @@ const router = Router();
 
 const CLIENT_ID = process.env["SUMUP_CLIENT_ID"]!;
 const CLIENT_SECRET = process.env["SUMUP_CLIENT_SECRET"]!;
-const REDIRECT_URI = `https://${process.env["REPLIT_DOMAINS"]?.split(",")[0]}/api/auth/sumup/callback`;
+
+function getRedirectUri(req: import("express").Request): string {
+  // Use the host from the incoming request so redirect_uri always matches
+  // the domain the user is actually on (dev or production)
+  const host = req.headers["x-forwarded-host"] ?? req.headers["host"] ?? "";
+  const proto = req.headers["x-forwarded-proto"] ?? "https";
+  return `${proto}://${host}/api/auth/sumup/callback`;
+}
 
 // GET /api/auth/sumup/login — returns OAuth URL
 router.get("/auth/sumup/login", (req, res) => {
+  const redirectUri = getRedirectUri(req);
   const params = new URLSearchParams({
     response_type: "code",
     client_id: CLIENT_ID,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: redirectUri,
     scope: "transactions.history user.profile",
   });
   const url = `https://api.sumup.com/authorize?${params.toString()}`;
+  req.log.info({ redirectUri }, "SumUp OAuth login initiated");
   res.json({ url });
 });
 
@@ -28,6 +37,7 @@ router.get("/auth/sumup/callback", async (req, res) => {
   }
 
   try {
+    const redirectUri = getRedirectUri(req);
     const tokenRes = await fetch("https://api.sumup.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -35,7 +45,7 @@ router.get("/auth/sumup/callback", async (req, res) => {
         grant_type: "authorization_code",
         client_id: CLIENT_ID,
         client_secret: CLIENT_SECRET,
-        redirect_uri: REDIRECT_URI,
+        redirect_uri: redirectUri,
         code,
       }).toString(),
     });
@@ -74,6 +84,11 @@ router.get("/auth/sumup/callback", async (req, res) => {
     req.log.error({ err }, "SumUp OAuth callback error");
     res.status(500).send("OAuth error");
   }
+});
+
+// GET /api/auth/sumup/debug — shows the redirect URI this server would use
+router.get("/auth/sumup/debug", (req, res) => {
+  res.json({ redirectUri: getRedirectUri(req) });
 });
 
 // GET /api/auth/sumup/status
