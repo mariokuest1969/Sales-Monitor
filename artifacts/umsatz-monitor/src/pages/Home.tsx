@@ -88,28 +88,22 @@ export default function Home() {
       </header>
 
       {/* Guest counter bar */}
-      <div className="flex items-center gap-4 mb-4 px-4 py-3 bg-muted/10 border border-border/50 rounded-xl">
+      <div className="flex items-center gap-4 mb-4 px-5 py-3 bg-muted/10 border border-border/50 rounded-xl">
         <Users className="w-4 h-4 text-muted-foreground shrink-0" />
         <span className="text-sm text-muted-foreground font-medium">Gäste heute</span>
-        <div className="flex items-center gap-2 ml-auto">
+        <div className="flex items-center gap-3 ml-auto">
           <button
             onClick={() => updateGuests(guestCount - 1)}
-            className="w-8 h-8 flex items-center justify-center rounded-md bg-muted/50 hover:bg-muted text-lg font-bold text-muted-foreground hover:text-foreground transition-colors select-none"
+            className="w-11 h-11 flex items-center justify-center rounded-lg bg-muted hover:bg-muted/80 active:scale-95 text-2xl font-bold text-foreground transition-all select-none border border-border/60"
           >−</button>
-          <input
-            type="number"
-            min={0}
-            value={guestCount}
-            onChange={(e) => updateGuests(parseInt(e.target.value) || 0)}
-            className="w-16 text-center text-xl font-bold bg-transparent border border-border/60 rounded-md py-1 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-          />
+          <span className="w-16 text-center text-2xl font-bold tabular-nums">{guestCount}</span>
           <button
             onClick={() => updateGuests(guestCount + 1)}
-            className="w-8 h-8 flex items-center justify-center rounded-md bg-muted/50 hover:bg-muted text-lg font-bold text-muted-foreground hover:text-foreground transition-colors select-none"
+            className="w-11 h-11 flex items-center justify-center rounded-lg bg-primary hover:bg-primary/90 active:scale-95 text-2xl font-bold text-primary-foreground transition-all select-none"
           >+</button>
           <button
             onClick={() => updateGuests(0)}
-            className="ml-2 text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
+            className="ml-3 text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
           >zurücksetzen</button>
         </div>
       </div>
