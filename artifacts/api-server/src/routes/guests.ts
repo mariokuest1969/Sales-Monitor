@@ -16,9 +16,7 @@ function ensureHeader() {
 }
 
 function nowTimestamp(): string {
-  const now = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())} ${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`;
+  return new Date().toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).replace("T", " ");
 }
 
 async function syncToDropbox(csvContent: string): Promise<void> {
