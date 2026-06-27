@@ -59,7 +59,6 @@ async function fetchAllTodayTransactions(): Promise<SumupTx[]> {
       newest_time: tomorrow.toISOString(),
       oldest_time: today.toISOString(),
       limit: "100",
-      statuses: "SUCCESSFUL",
       order: "descending",
     });
     if (oldestRef) params.set("oldest_ref", oldestRef);
@@ -71,9 +70,9 @@ async function fetchAllTodayTransactions(): Promise<SumupTx[]> {
     if (!res.ok) break;
 
     const data = await res.json() as { items?: SumupTx[] };
-    const items = data.items ?? [];
+    const items = (data.items ?? []).filter((t: SumupTx) => t.status === "SUCCESSFUL");
     all.push(...items);
-    if (items.length < 100) break;
+    if ((data.items ?? []).length < 100) break;
 
     const last = items[items.length - 1];
     if (!last?.transaction_code) break;
