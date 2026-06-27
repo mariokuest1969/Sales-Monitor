@@ -511,6 +511,23 @@ export default function Home() {
                         </tr>
                       ))}
                   </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 border-border bg-muted/10 font-semibold text-sm">
+                      <td className="px-4 py-2 text-muted-foreground text-xs">Gesamt</td>
+                      <td className="px-4 py-2" />
+                      <td className="px-4 py-2">
+                        <span className="text-primary mr-1.5">
+                          {bonpos.reduce((s, p) => s + (p.quantity ?? 1), 0)}×
+                        </span>
+                        Positionen
+                      </td>
+                      <td className="px-4 py-2" />
+                      <td className="px-4 py-2" />
+                      <td className="px-4 py-2 text-right font-mono text-base">
+                        {formatEur(bonpos.reduce((s, p) => s + (p.brutto ?? 0), 0))}
+                      </td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             )}
