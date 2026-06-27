@@ -1,13 +1,13 @@
-import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey } from "@workspace/api-client-react";
+import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey } from "@workspace/api-client-react";
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
-import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink } from "lucide-react";
+import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, Link } from "lucide-react";
 
 export default function Home() {
   const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({ 
     query: { refetchInterval: 10000, queryKey: getGetUmsatzSummaryQueryKey() } 
   });
   
-  const { data: bonpos = [], isLoading: isBonposLoading } = useGetBonpos({ 
+  const { data: bonpos = [] } = useGetBonpos({ 
     query: { refetchInterval: 10000, queryKey: getGetBonposQueryKey() } 
   });
   
@@ -15,7 +15,25 @@ export default function Home() {
     query: { refetchInterval: 10000, queryKey: getGetUmsatzStatusQueryKey() } 
   });
 
+  const { data: sumupAuth } = useGetSumupAuthStatus({
+    query: { refetchInterval: 30000, queryKey: getGetSumupAuthStatusQueryKey() }
+  });
+
+  const { data: sumupData } = useGetSumupTransactions({
+    query: { 
+      refetchInterval: 30000, 
+      queryKey: getGetSumupTransactionsQueryKey(),
+      enabled: sumupAuth?.connected === true,
+    }
+  });
+
   const isEmpty = !isSummaryLoading && (!summary || (summary.brutto === 0 && summary.umsatzfrei === 0 && summary.countOfBill === 0));
+
+  const handleSumupLogin = async () => {
+    const res = await fetch("/api/auth/sumup/login");
+    const { url } = await res.json();
+    window.open(url, "_blank", "width=600,height=700");
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground p-6 font-sans flex flex-col">
@@ -146,7 +164,7 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Bottom Row: Payments & KPIs */}
+            {/* Bottom Row: Payments, KPIs & SumUp */}
             <div className="grid grid-cols-2 gap-6 mt-auto">
               
               {/* Payment Methods */}
@@ -198,6 +216,51 @@ export default function Home() {
                 </div>
               </div>
 
+            </div>
+
+            {/* SumUp Card */}
+            <div className="bg-card rounded-xl border border-border p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-medium flex items-center gap-2">
+                  <CreditCard className="w-5 h-5 text-blue-400" />
+                  SumUp Kartenumsätze (heute)
+                </h3>
+                {!sumupAuth?.connected ? (
+                  <button
+                    onClick={handleSumupLogin}
+                    className="flex items-center gap-2 text-xs font-medium bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-md transition-colors"
+                  >
+                    <Link className="w-3.5 h-3.5" />
+                    Mit SumUp verbinden
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+                    {sumupAuth.merchantName || "Verbunden"}
+                  </div>
+                )}
+              </div>
+
+              {!sumupAuth?.connected ? (
+                <div className="text-sm text-muted-foreground italic py-4 text-center">
+                  Verbinde dein SumUp-Konto um Kartenumsätze anzuzeigen.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-muted/20 rounded-lg border border-border/40 p-4">
+                    <div className="text-xs text-muted-foreground mb-1">Kartenumsatz gesamt</div>
+                    <div className="text-3xl font-mono font-bold text-blue-400">
+                      {formatEur(sumupData?.totalAmount ?? 0)}
+                    </div>
+                  </div>
+                  <div className="bg-muted/20 rounded-lg border border-border/40 p-4">
+                    <div className="text-xs text-muted-foreground mb-1">Transaktionen</div>
+                    <div className="text-3xl font-mono font-bold">
+                      {sumupData?.count ?? 0}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

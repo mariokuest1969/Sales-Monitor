@@ -63,6 +63,43 @@ export const GetBonposResponse = zod.array(GetBonposResponseItem)
 
 
 /**
+ * @summary SumUp OAuth Login-URL
+ */
+export const GetSumupLoginResponse = zod.object({
+  "url": zod.string()
+})
+
+
+/**
+ * @summary SumUp Verbindungsstatus
+ */
+export const GetSumupAuthStatusResponse = zod.object({
+  "connected": zod.boolean(),
+  "merchantName": zod.string().nullish(),
+  "merchantCode": zod.string().nullish()
+})
+
+
+/**
+ * @summary SumUp Transaktionen heute
+ */
+export const GetSumupTransactionsResponse = zod.object({
+  "connected": zod.boolean(),
+  "totalAmount": zod.number(),
+  "count": zod.number(),
+  "currency": zod.string(),
+  "transactions": zod.array(zod.object({
+  "id": zod.string(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "status": zod.string(),
+  "timestamp": zod.string(),
+  "paymentType": zod.string()
+}))
+})
+
+
+/**
  * Gibt den Status der Datei zurück (zuletzt geändert, Anzahl Zeilen)
  * @summary Live-Status
  */

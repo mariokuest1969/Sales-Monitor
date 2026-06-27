@@ -7,6 +7,10 @@
  */
 
 export * from './bonpos';
+export * from './getSumupLogin200';
 export * from './healthStatus';
+export * from './sumupAuthStatus';
+export * from './sumupSummary';
+export * from './sumupSummaryTransactionsItem';
 export * from './umsatzStatus';
 export * from './umsatzSummary';

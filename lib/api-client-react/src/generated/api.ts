@@ -17,7 +17,10 @@ import type {
 
 import type {
   Bonpos,
+  GetSumupLogin200,
   HealthStatus,
+  SumupAuthStatus,
+  SumupSummary,
   UmsatzStatus,
   UmsatzSummary
 } from './api.schemas';
@@ -271,6 +274,237 @@ export function useGetBonpos<TData = Awaited<ReturnType<typeof getBonpos>>, TErr
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetBonposQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSumupLoginUrl = () => {
+
+
+
+
+  return `/api/auth/sumup/login`
+}
+
+/**
+ * @summary SumUp OAuth Login-URL
+ */
+export const getSumupLogin = async ( options?: RequestInit): Promise<GetSumupLogin200> => {
+
+  return customFetch<GetSumupLogin200>(getGetSumupLoginUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSumupLoginQueryKey = () => {
+    return [
+    `/api/auth/sumup/login`
+    ] as const;
+    }
+
+
+export const getGetSumupLoginQueryOptions = <TData = Awaited<ReturnType<typeof getSumupLogin>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSumupLogin>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSumupLoginQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSumupLogin>>> = ({ signal }) => getSumupLogin({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSumupLogin>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSumupLoginQueryResult = NonNullable<Awaited<ReturnType<typeof getSumupLogin>>>
+export type GetSumupLoginQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary SumUp OAuth Login-URL
+ */
+
+export function useGetSumupLogin<TData = Awaited<ReturnType<typeof getSumupLogin>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSumupLogin>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSumupLoginQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSumupAuthStatusUrl = () => {
+
+
+
+
+  return `/api/auth/sumup/status`
+}
+
+/**
+ * @summary SumUp Verbindungsstatus
+ */
+export const getSumupAuthStatus = async ( options?: RequestInit): Promise<SumupAuthStatus> => {
+
+  return customFetch<SumupAuthStatus>(getGetSumupAuthStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSumupAuthStatusQueryKey = () => {
+    return [
+    `/api/auth/sumup/status`
+    ] as const;
+    }
+
+
+export const getGetSumupAuthStatusQueryOptions = <TData = Awaited<ReturnType<typeof getSumupAuthStatus>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSumupAuthStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSumupAuthStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSumupAuthStatus>>> = ({ signal }) => getSumupAuthStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSumupAuthStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSumupAuthStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getSumupAuthStatus>>>
+export type GetSumupAuthStatusQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary SumUp Verbindungsstatus
+ */
+
+export function useGetSumupAuthStatus<TData = Awaited<ReturnType<typeof getSumupAuthStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSumupAuthStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSumupAuthStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSumupTransactionsUrl = () => {
+
+
+
+
+  return `/api/sumup/transactions`
+}
+
+/**
+ * @summary SumUp Transaktionen heute
+ */
+export const getSumupTransactions = async ( options?: RequestInit): Promise<SumupSummary> => {
+
+  return customFetch<SumupSummary>(getGetSumupTransactionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSumupTransactionsQueryKey = () => {
+    return [
+    `/api/sumup/transactions`
+    ] as const;
+    }
+
+
+export const getGetSumupTransactionsQueryOptions = <TData = Awaited<ReturnType<typeof getSumupTransactions>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSumupTransactions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSumupTransactionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSumupTransactions>>> = ({ signal }) => getSumupTransactions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSumupTransactions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSumupTransactionsQueryResult = NonNullable<Awaited<ReturnType<typeof getSumupTransactions>>>
+export type GetSumupTransactionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary SumUp Transaktionen heute
+ */
+
+export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSumupTransactions>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSumupTransactions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSumupTransactionsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

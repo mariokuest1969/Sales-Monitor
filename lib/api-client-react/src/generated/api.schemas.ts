@@ -62,6 +62,31 @@ export interface Bonpos {
   category: string;
 }
 
+export interface SumupAuthStatus {
+  connected: boolean;
+  /** @nullable */
+  merchantName?: string | null;
+  /** @nullable */
+  merchantCode?: string | null;
+}
+
+export type SumupSummaryTransactionsItem = {
+  id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  timestamp: string;
+  paymentType: string;
+};
+
+export interface SumupSummary {
+  connected: boolean;
+  totalAmount: number;
+  count: number;
+  currency: string;
+  transactions: SumupSummaryTransactionsItem[];
+}
+
 export interface UmsatzStatus {
   fileFound: boolean;
   /**
@@ -71,4 +96,8 @@ export interface UmsatzStatus {
   lastModified: string | null;
   filePath: string;
 }
+
+export type GetSumupLogin200 = {
+  url: string;
+};
 

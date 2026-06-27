@@ -57,6 +57,49 @@ paths:
                 items:
                   $ref: "#/components/schemas/Bonpos"
 
+  /auth/sumup/login:
+    get:
+      operationId: getSumupLogin
+      tags: [umsatz]
+      summary: SumUp OAuth Login-URL
+      responses:
+        "200":
+          description: Login URL
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url:
+                    type: string
+
+  /auth/sumup/status:
+    get:
+      operationId: getSumupAuthStatus
+      tags: [umsatz]
+      summary: SumUp Verbindungsstatus
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SumupAuthStatus"
+
+  /sumup/transactions:
+    get:
+      operationId: getSumupTransactions
+      tags: [umsatz]
+      summary: SumUp Transaktionen heute
+      responses:
+        "200":
+          description: Transaktionen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SumupSummary"
+
   /umsatz/status:
     get:
       operationId: getUmsatzStatus
@@ -193,6 +236,48 @@ components:
           type: number
         category:
           type: string
+
+    SumupAuthStatus:
+      type: object
+      required: [connected]
+      properties:
+        connected:
+          type: boolean
+        merchantName:
+          type: ["string", "null"]
+        merchantCode:
+          type: ["string", "null"]
+
+    SumupSummary:
+      type: object
+      required: [connected, totalAmount, count, currency, transactions]
+      properties:
+        connected:
+          type: boolean
+        totalAmount:
+          type: number
+        count:
+          type: integer
+        currency:
+          type: string
+        transactions:
+          type: array
+          items:
+            type: object
+            required: [id, amount, currency, status, timestamp, paymentType]
+            properties:
+              id:
+                type: string
+              amount:
+                type: number
+              currency:
+                type: string
+              status:
+                type: string
+              timestamp:
+                type: string
+              paymentType:
+                type: string
 
     UmsatzStatus:
       type: object
