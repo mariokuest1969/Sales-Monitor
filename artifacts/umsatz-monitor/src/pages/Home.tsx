@@ -171,10 +171,42 @@ export default function Home() {
               <div className="bg-card rounded-xl border border-border p-5 flex flex-col justify-between">
                 <h3 className="text-sm font-medium text-muted-foreground mb-4">Zahlungsstatus</h3>
                 <div className="space-y-3">
+                  {/* SumUp card total */}
+                  {sumupAuth?.connected && (
+                    <div className="flex items-center justify-between bg-blue-500/10 p-3 rounded-lg border border-blue-500/20">
+                      <div className="flex items-center gap-3">
+                        <CreditCard className="w-5 h-5 text-blue-400" />
+                        <div>
+                          <div className="font-medium text-sm">Kartenzahlungen (SumUp)</div>
+                          <div className="text-[11px] text-muted-foreground">{sumupData?.count ?? 0} Transaktionen</div>
+                        </div>
+                      </div>
+                      <span className="font-mono font-semibold text-lg text-blue-400">{formatEur(sumupData?.totalAmount ?? 0)}</span>
+                    </div>
+                  )}
+                  {/* Bar Umsatz = Brutto - SumUp */}
+                  {sumupAuth?.connected && (
+                    <div className="flex items-center justify-between bg-emerald-500/10 p-3 rounded-lg border border-emerald-500/20">
+                      <div className="flex items-center gap-3">
+                        <Banknote className="w-5 h-5 text-emerald-400" />
+                        <div>
+                          <div className="font-medium text-sm">Bar Umsatz</div>
+                          <div className="text-[11px] text-muted-foreground">Brutto − Karte</div>
+                        </div>
+                      </div>
+                      <span className="font-mono font-semibold text-lg text-emerald-400">
+                        {formatEur(Math.max(0, (summary?.brutto ?? 0) - (sumupData?.totalAmount ?? 0)))}
+                      </span>
+                    </div>
+                  )}
+                  {/* roc.Kasse cash (as reference) */}
                   <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
                     <div className="flex items-center gap-3">
-                      <Banknote className="w-5 h-5 text-emerald-500" />
-                      <span className="font-medium">Barzahlungen</span>
+                      <Banknote className="w-5 h-5 text-muted-foreground" />
+                      <div>
+                        <div className="font-medium text-sm">Barzahlungen (Kasse)</div>
+                        <div className="text-[11px] text-muted-foreground">laut roc.Kasse</div>
+                      </div>
                     </div>
                     <span className="font-mono font-semibold text-lg">{formatEur(summary?.cash)}</span>
                   </div>

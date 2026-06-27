@@ -53,11 +53,12 @@ router.get("/auth/sumup/callback", async (req, res) => {
       expires_in: number;
     };
 
-    // Fetch merchant info
     const meRes = await fetch("https://api.sumup.com/v0.1/me", {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
     });
-    const me = meRes.ok ? await meRes.json() as { merchant_profile?: { merchant_code?: string; legal_name?: string } } : {};
+    const me = meRes.ok
+      ? await meRes.json() as { merchant_profile?: { merchant_code?: string; legal_name?: string } }
+      : {};
 
     saveToken({
       accessToken: tokenData.access_token,
@@ -68,7 +69,6 @@ router.get("/auth/sumup/callback", async (req, res) => {
     });
 
     req.log.info("SumUp OAuth connected successfully");
-    // Redirect back to dashboard
     res.redirect("/");
   } catch (err) {
     req.log.error({ err }, "SumUp OAuth callback error");
@@ -92,7 +92,60 @@ router.get("/auth/sumup/logout", (req, res) => {
   res.json({ ok: true });
 });
 
-// GET /api/sumup/transactions — today's successful card transactions
+interface SumupTx {
+  id: string;
+  transaction_code: string;
+  amount: number;
+  currency: string;
+  status: string;
+  timestamp: string;
+  payment_type: string;
+}
+
+// Fetch ALL today's successful transactions with pagination
+async function fetchAllTodayTransactions(accessToken: string): Promise<SumupTx[]> {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
+  const all: SumupTx[] = [];
+  let oldestRef: string | undefined;
+  const PAGE_SIZE = 100;
+
+  while (true) {
+    const params = new URLSearchParams({
+      newest_time: tomorrow.toISOString(),
+      oldest_time: today.toISOString(),
+      limit: String(PAGE_SIZE),
+      statuses: "SUCCESSFUL",
+      order: "descending",
+    });
+    if (oldestRef) params.set("oldest_ref", oldestRef);
+
+    const res = await fetch(`https://api.sumup.com/v0.1/me/transactions/history?${params}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    if (!res.ok) break;
+
+    const data = await res.json() as { items?: SumupTx[] };
+    const items = data.items ?? [];
+    all.push(...items);
+
+    // If fewer than PAGE_SIZE items returned, we've reached the last page
+    if (items.length < PAGE_SIZE) break;
+
+    // Use the last item's transaction_code as cursor for next page
+    const last = items[items.length - 1];
+    if (!last?.transaction_code) break;
+    oldestRef = last.transaction_code;
+  }
+
+  return all;
+}
+
+// GET /api/sumup/transactions — all today's successful card transactions
 router.get("/sumup/transactions", async (req, res) => {
   const token = getToken();
   if (!token || !isTokenValid()) {
@@ -101,47 +154,13 @@ router.get("/sumup/transactions", async (req, res) => {
   }
 
   try {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
-    const params = new URLSearchParams({
-      newest_time: tomorrow.toISOString(),
-      oldest_time: today.toISOString(),
-      limit: "100",
-      statuses: "SUCCESSFUL",
-    });
-
-    const txRes = await fetch(`https://api.sumup.com/v0.1/me/transactions/history?${params}`, {
-      headers: { Authorization: `Bearer ${token.accessToken}` },
-    });
-
-    if (!txRes.ok) {
-      const err = await txRes.text();
-      req.log.warn({ status: txRes.status, err }, "SumUp transactions fetch failed");
-      res.json({ connected: true, totalAmount: 0, count: 0, currency: "EUR", transactions: [] });
-      return;
-    }
-
-    const data = await txRes.json() as {
-      items?: Array<{
-        id: string;
-        amount: number;
-        currency: string;
-        status: string;
-        timestamp: string;
-        payment_type: string;
-      }>;
-    };
-
-    const items = data.items ?? [];
-    const totalAmount = items.reduce((sum, t) => sum + (t.amount ?? 0), 0);
+    const items = await fetchAllTodayTransactions(token.accessToken);
+    const totalAmount = Math.round(items.reduce((sum, t) => sum + (t.amount ?? 0), 0) * 100) / 100;
     const currency = items[0]?.currency ?? "EUR";
 
     res.json({
       connected: true,
-      totalAmount: Math.round(totalAmount * 100) / 100,
+      totalAmount,
       count: items.length,
       currency,
       transactions: items.map((t) => ({
