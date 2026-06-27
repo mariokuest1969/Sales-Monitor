@@ -475,8 +475,8 @@ export default function Home() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/30">
-                    {[...bonpos]
-                      .sort((a, b) => {
+                    {(() => {
+                      const sorted = [...bonpos].sort((a, b) => {
                         if (bonSort === "tisch") {
                           const tA = String(a.tableId ?? "").padStart(10, "0");
                           const tB = String(b.tableId ?? "").padStart(10, "0");
@@ -485,12 +485,10 @@ export default function Home() {
                             : tA.localeCompare(tB);
                         }
                         return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
-                      })
-                      .map((pos, idx) => (
-                        <tr
-                          key={`${pos.bonId}-${pos.timestamp}-${idx}`}
-                          className="hover:bg-muted/20 transition-colors"
-                        >
+                      });
+
+                      const posRow = (pos: typeof bonpos[0], idx: number) => (
+                        <tr key={`${pos.bonId}-${pos.timestamp}-${idx}`} className="hover:bg-muted/20 transition-colors">
                           <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(pos.timestamp)}</td>
                           <td className="px-4 py-2 whitespace-nowrap">
                             <span className="bg-muted/50 text-muted-foreground text-xs px-2 py-0.5 rounded">
@@ -509,7 +507,42 @@ export default function Home() {
                           </td>
                           <td className="px-4 py-2 text-right font-mono font-semibold">{formatEur(pos.brutto)}</td>
                         </tr>
-                      ))}
+                      );
+
+                      if (bonSort !== "tisch") return sorted.map(posRow);
+
+                      // Group by tableId and render with a subtotal row after each group
+                      const groups: { tableId: string | number; rows: typeof bonpos }[] = [];
+                      for (const pos of sorted) {
+                        const key = pos.tableId ?? "";
+                        const last = groups[groups.length - 1];
+                        if (last && last.tableId === key) {
+                          last.rows.push(pos);
+                        } else {
+                          groups.push({ tableId: key, rows: [pos] });
+                        }
+                      }
+
+                      return groups.flatMap((group, gi) => [
+                        ...group.rows.map((pos, idx) => posRow(pos, gi * 1000 + idx)),
+                        <tr key={`subtotal-${gi}`} className="bg-muted/20 border-t border-border/60">
+                          <td className="px-4 py-1.5 text-xs text-muted-foreground">Summe</td>
+                          <td className="px-4 py-1.5 whitespace-nowrap">
+                            <span className="bg-primary/10 text-primary text-xs px-2 py-0.5 rounded font-medium">
+                              Tisch {group.tableId}
+                            </span>
+                          </td>
+                          <td className="px-4 py-1.5 text-xs text-muted-foreground">
+                            {group.rows.reduce((s, p) => s + (p.quantity ?? 1), 0)}× Positionen
+                          </td>
+                          <td className="px-4 py-1.5" />
+                          <td className="px-4 py-1.5" />
+                          <td className="px-4 py-1.5 text-right font-mono font-semibold text-primary">
+                            {formatEur(group.rows.reduce((s, p) => s + (p.brutto ?? 0), 0))}
+                          </td>
+                        </tr>,
+                      ]);
+                    })()}
                   </tbody>
                   <tfoot>
                     <tr className="border-t-2 border-border bg-muted/10 font-semibold text-sm">
