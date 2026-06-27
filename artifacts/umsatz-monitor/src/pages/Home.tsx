@@ -7,15 +7,19 @@ type BonSort = "zeit" | "tisch";
 
 export default function Home() {
   const [bonSort, setBonSort] = useState<BonSort>("zeit");
-  const [guestCount, setGuestCount] = useState<number>(() => {
-    const saved = localStorage.getItem("guestCount");
-    return saved ? parseInt(saved, 10) : 0;
-  });
+  const [reserviert, setReserviert] = useState<number>(() => parseInt(localStorage.getItem("guests_reserviert") ?? "0", 10));
+  const [walkIn, setWalkIn] = useState<number>(() => parseInt(localStorage.getItem("guests_walkin") ?? "0", 10));
+  const guestCount = reserviert + walkIn;
 
-  function updateGuests(val: number) {
+  function updateReserviert(val: number) {
     const n = Math.max(0, val);
-    setGuestCount(n);
-    localStorage.setItem("guestCount", String(n));
+    setReserviert(n);
+    localStorage.setItem("guests_reserviert", String(n));
+  }
+  function updateWalkIn(val: number) {
+    const n = Math.max(0, val);
+    setWalkIn(n);
+    localStorage.setItem("guests_walkin", String(n));
   }
   const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({ 
     query: { refetchInterval: 10000, queryKey: getGetUmsatzSummaryQueryKey() } 
@@ -88,36 +92,61 @@ export default function Home() {
       </header>
 
       {/* Guest counter bar */}
-      <div className="flex items-center gap-6 mb-4 px-5 py-3 bg-muted/10 border border-border/50 rounded-xl">
+      <div className="flex flex-wrap items-center gap-4 mb-4 px-5 py-3 bg-muted/10 border border-border/50 rounded-xl">
         <Users className="w-4 h-4 text-muted-foreground shrink-0" />
-        <span className="text-sm text-muted-foreground font-medium">Gäste heute</span>
-        <div className="flex items-center gap-3">
+
+        {/* Reserviert */}
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground font-medium w-20">Reserviert</span>
           <button
-            onClick={() => updateGuests(guestCount - 1)}
-            className="w-11 h-11 flex items-center justify-center rounded-lg bg-muted hover:bg-muted/80 active:scale-95 text-2xl font-bold text-foreground transition-all select-none border border-border/60"
+            onClick={() => updateReserviert(reserviert - 1)}
+            className="w-10 h-10 flex items-center justify-center rounded-lg bg-muted hover:bg-muted/80 active:scale-95 text-2xl font-bold text-foreground transition-all select-none border border-border/60"
           >−</button>
-          <span className="w-16 text-center text-2xl font-bold tabular-nums">{guestCount}</span>
+          <span className="w-10 text-center text-2xl font-bold tabular-nums">{reserviert}</span>
           <button
-            onClick={() => updateGuests(guestCount + 1)}
-            className="w-11 h-11 flex items-center justify-center rounded-lg bg-primary hover:bg-primary/90 active:scale-95 text-2xl font-bold text-primary-foreground transition-all select-none"
+            onClick={() => updateReserviert(reserviert + 1)}
+            className="w-10 h-10 flex items-center justify-center rounded-lg bg-primary hover:bg-primary/90 active:scale-95 text-2xl font-bold text-primary-foreground transition-all select-none"
           >+</button>
+        </div>
+
+        <div className="h-8 w-px bg-border/50" />
+
+        {/* Walk-in */}
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground font-medium w-20">Walk-in</span>
           <button
-            onClick={() => updateGuests(0)}
-            className="ml-1 text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
-          >zurücksetzen</button>
+            onClick={() => updateWalkIn(walkIn - 1)}
+            className="w-10 h-10 flex items-center justify-center rounded-lg bg-muted hover:bg-muted/80 active:scale-95 text-2xl font-bold text-foreground transition-all select-none border border-border/60"
+          >−</button>
+          <span className="w-10 text-center text-2xl font-bold tabular-nums">{walkIn}</span>
+          <button
+            onClick={() => updateWalkIn(walkIn + 1)}
+            className="w-10 h-10 flex items-center justify-center rounded-lg bg-primary hover:bg-primary/90 active:scale-95 text-2xl font-bold text-primary-foreground transition-all select-none"
+          >+</button>
+        </div>
+
+        <div className="h-8 w-px bg-border/50" />
+
+        {/* Total */}
+        <div className="flex flex-col">
+          <span className="text-xs text-muted-foreground">Gesamt</span>
+          <span className="text-2xl font-bold tabular-nums">{guestCount}</span>
         </div>
 
         {guestCount > 0 && summary && (
           <>
-            <div className="h-8 w-px bg-border/50 mx-2" />
+            <div className="h-8 w-px bg-border/50" />
             <div className="flex flex-col">
               <span className="text-xs text-muted-foreground">Ø pro Gast</span>
-              <span className="text-xl font-bold tabular-nums">
-                {formatEur((summary.brutto ?? 0) / guestCount)}
-              </span>
+              <span className="text-2xl font-bold tabular-nums">{formatEur((summary.brutto ?? 0) / guestCount)}</span>
             </div>
           </>
         )}
+
+        <button
+          onClick={() => { updateReserviert(0); updateWalkIn(0); }}
+          className="ml-auto text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
+        >zurücksetzen</button>
       </div>
 
       {isEmpty ? (
