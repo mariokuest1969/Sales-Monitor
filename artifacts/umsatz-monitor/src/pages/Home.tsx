@@ -1,8 +1,12 @@
+import { useState } from "react";
 import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey } from "@workspace/api-client-react";
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
-import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink } from "lucide-react";
+import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, ArrowUpDown } from "lucide-react";
+
+type BonSort = "zeit" | "tisch";
 
 export default function Home() {
+  const [bonSort, setBonSort] = useState<BonSort>("zeit");
   const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({ 
     query: { refetchInterval: 10000, queryKey: getGetUmsatzSummaryQueryKey() } 
   });
@@ -334,45 +338,82 @@ export default function Home() {
 
           {/* Bottom: Live Feed — full width */}
           <div className="bg-card border border-border rounded-xl overflow-hidden shadow-lg">
-            <div className="p-5 border-b border-border bg-muted/10 flex justify-between items-center">
+            <div className="px-5 py-4 border-b border-border bg-muted/10 flex justify-between items-center">
               <h3 className="font-semibold flex items-center gap-2">
                 <Activity className="w-4 h-4 text-primary" /> Live Bon-Feed
+                <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-normal">{bonpos.length} Pos.</span>
               </h3>
-              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-md">Letzte {bonpos.length} Pos.</span>
+              <div className="flex items-center gap-1">
+                <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground mr-1" />
+                {(["zeit", "tisch"] as BonSort[]).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setBonSort(s)}
+                    className={`px-3 py-1 rounded text-xs font-medium transition-colors ${bonSort === s ? "bg-primary text-primary-foreground" : "bg-muted/40 text-muted-foreground hover:bg-muted"}`}
+                  >
+                    {s === "zeit" ? "Zeit" : "Tisch"}
+                  </button>
+                ))}
+              </div>
             </div>
-            
-            <div className="p-3">
-              {bonpos.length === 0 ? (
-                <div className="py-6 flex items-center justify-center text-sm text-muted-foreground italic">
-                  Keine Positionen gefunden
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-1">
-                  {bonpos.map((pos, idx) => (
-                    <div
-                      key={`${pos.bonId}-${pos.timestamp}-${idx}`}
-                      className="flex flex-col p-3 hover:bg-muted/30 rounded-lg transition-colors border border-transparent hover:border-border/50 animate-in slide-in-from-bottom-2 duration-300"
-                      style={{ animationDelay: `${idx * 30}ms` }}
-                    >
-                      <div className="flex justify-between items-start mb-1">
-                        <span className="font-mono text-xs text-muted-foreground/70">{formatTime(pos.timestamp)}</span>
-                        <div className="text-[10px] text-muted-foreground border border-border/60 px-1.5 rounded">
-                          {pos.vatGroup === 1 ? '19%' : pos.vatGroup === 2 ? '7%' : 'Stfr.'}
-                        </div>
-                      </div>
-                      <div className="font-medium text-sm leading-tight mb-1.5">
-                        <span className="text-primary mr-1">{pos.quantity}x</span>
-                        {pos.itemName}
-                      </div>
-                      <div className="flex justify-between items-end mt-auto">
-                        <span className="text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">Tisch {pos.tableId}</span>
-                        <span className="font-mono text-sm font-semibold">{formatEur(pos.brutto)}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+
+            {bonpos.length === 0 ? (
+              <div className="py-8 flex items-center justify-center text-sm text-muted-foreground italic">
+                Keine Positionen gefunden
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border/50 bg-muted/5 text-xs text-muted-foreground">
+                      <th className="text-left px-4 py-2 font-medium w-20">Zeit</th>
+                      <th className="text-left px-4 py-2 font-medium w-24">Tisch</th>
+                      <th className="text-left px-4 py-2 font-medium">Artikel</th>
+                      <th className="text-left px-4 py-2 font-medium w-24">Kategorie</th>
+                      <th className="text-right px-4 py-2 font-medium w-16">MwSt</th>
+                      <th className="text-right px-4 py-2 font-medium w-24">Betrag</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/30">
+                    {[...bonpos]
+                      .sort((a, b) => {
+                        if (bonSort === "tisch") {
+                          const tA = String(a.tableId ?? "").padStart(10, "0");
+                          const tB = String(b.tableId ?? "").padStart(10, "0");
+                          return tA === tB
+                            ? new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+                            : tA.localeCompare(tB);
+                        }
+                        return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+                      })
+                      .map((pos, idx) => (
+                        <tr
+                          key={`${pos.bonId}-${pos.timestamp}-${idx}`}
+                          className="hover:bg-muted/20 transition-colors"
+                        >
+                          <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(pos.timestamp)}</td>
+                          <td className="px-4 py-2">
+                            <span className="bg-muted/50 text-muted-foreground text-xs px-2 py-0.5 rounded">
+                              Tisch {pos.tableId}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2 font-medium">
+                            <span className="text-primary mr-1.5">{pos.quantity}×</span>
+                            {pos.itemName}
+                          </td>
+                          <td className="px-4 py-2 text-xs text-muted-foreground">{pos.category}</td>
+                          <td className="px-4 py-2 text-right">
+                            <span className="text-[10px] border border-border/60 px-1.5 py-0.5 rounded text-muted-foreground">
+                              {pos.vatGroup === 1 ? "19%" : pos.vatGroup === 2 ? "7%" : "Stfr."}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2 text-right font-mono font-semibold">{formatEur(pos.brutto)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
         </div>
