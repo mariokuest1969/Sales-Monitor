@@ -1,22 +1,8 @@
-import { useState, useEffect, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey } from "@workspace/api-client-react";
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
-import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, X, Eye, EyeOff } from "lucide-react";
-
-const SUMUP_LS_KEY = "sumup_token_v1";
-
-interface StoredToken {
-  accessToken: string;
-  refreshToken: string;
-  expiresAt: number;
-  merchantName: string;
-  merchantCode: string;
-}
+import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink } from "lucide-react";
 
 export default function Home() {
-  const queryClient = useQueryClient();
-
   const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({ 
     query: { refetchInterval: 10000, queryKey: getGetUmsatzSummaryQueryKey() } 
   });
@@ -40,72 +26,6 @@ export default function Home() {
       enabled: sumupAuth?.connected === true,
     }
   });
-
-  // ── Login modal state ──────────────────────────────────────────────────────
-  const [showModal, setShowModal] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPw, setShowPw] = useState(false);
-  const [loginError, setLoginError] = useState("");
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const emailRef = useRef<HTMLInputElement>(null);
-
-  // ── Auto-restore token from localStorage ──────────────────────────────────
-  const restoredRef = useRef(false);
-  useEffect(() => {
-    if (restoredRef.current || sumupAuth?.connected) return;
-    restoredRef.current = true;
-    const raw = localStorage.getItem(SUMUP_LS_KEY);
-    if (!raw) return;
-    try {
-      const stored: StoredToken = JSON.parse(raw);
-      if (Date.now() >= stored.expiresAt) { localStorage.removeItem(SUMUP_LS_KEY); return; }
-      fetch("/api/auth/sumup/restore", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(stored),
-      }).then(r => {
-        if (r.ok) queryClient.invalidateQueries({ queryKey: getGetSumupAuthStatusQueryKey() });
-        else localStorage.removeItem(SUMUP_LS_KEY);
-      });
-    } catch { localStorage.removeItem(SUMUP_LS_KEY); }
-  }, [sumupAuth?.connected, queryClient]);
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginError("");
-    setIsLoggingIn(true);
-    try {
-      const res = await fetch("/api/auth/sumup/connect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: email, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setLoginError(data.error ?? "Login fehlgeschlagen"); return; }
-      // Store token (NOT password) in localStorage for auto-restore
-      const stored: StoredToken = {
-        accessToken: data.accessToken,
-        refreshToken: data.refreshToken,
-        expiresAt: data.expiresAt,
-        merchantName: data.merchantName ?? "",
-        merchantCode: data.merchantCode ?? "",
-      };
-      localStorage.setItem(SUMUP_LS_KEY, JSON.stringify(stored));
-      await queryClient.invalidateQueries({ queryKey: getGetSumupAuthStatusQueryKey() });
-      setShowModal(false);
-      setPassword("");
-    } finally {
-      setIsLoggingIn(false);
-    }
-  };
-
-  const handleDisconnect = async () => {
-    localStorage.removeItem(SUMUP_LS_KEY);
-    await fetch("/api/auth/sumup/logout");
-    queryClient.invalidateQueries({ queryKey: getGetSumupAuthStatusQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetSumupTransactionsQueryKey() });
-  };
 
   const isEmpty = !isSummaryLoading && (!summary || (summary.brutto === 0 && summary.umsatzfrei === 0 && summary.countOfBill === 0));
 
@@ -332,29 +252,20 @@ export default function Home() {
                   SumUp Kartenumsätze (heute)
                 </h3>
                 {sumupAuth?.connected ? (
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
-                      {sumupAuth.merchantName || "Verbunden"}
-                    </div>
-                    <button onClick={handleDisconnect} className="text-xs text-muted-foreground hover:text-foreground px-2 py-1">
-                      Trennen
-                    </button>
+                  <div className="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+                    {sumupAuth.merchantName || "Verbunden"}
                   </div>
                 ) : (
-                  <button
-                    onClick={() => { setShowModal(true); setLoginError(""); setTimeout(() => emailRef.current?.focus(), 50); }}
-                    className="flex items-center gap-2 text-xs font-medium bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-md transition-colors"
-                  >
-                    <CreditCard className="w-3.5 h-3.5" />
-                    Mit SumUp verbinden
-                  </button>
+                  <div className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-full">
+                    Nicht verbunden
+                  </div>
                 )}
               </div>
 
               {!sumupAuth?.connected ? (
                 <p className="text-sm text-muted-foreground text-center py-3 italic">
-                  SumUp-Zugangsdaten eingeben um Kartenumsätze anzuzeigen.
+                  SUMUP_API_KEY nicht konfiguriert.
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-4">
@@ -427,85 +338,6 @@ export default function Home() {
         </div>
       )}
 
-      {/* SumUp Login Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setShowModal(false)}>
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-          <div
-            className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6"
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-blue-400" />
-                <h2 className="text-base font-semibold">SumUp anmelden</h2>
-              </div>
-              <button onClick={() => setShowModal(false)} className="text-muted-foreground hover:text-foreground p-1 rounded-md">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleLogin} className="space-y-4">
-              {/* Email */}
-              <div>
-                <label className="text-xs font-medium text-muted-foreground block mb-1.5">E-Mail</label>
-                <input
-                  ref={emailRef}
-                  type="email"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  placeholder="deine@email.com"
-                  required
-                  autoComplete="email"
-                  className="w-full bg-muted/30 border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
-                />
-              </div>
-
-              {/* Password */}
-              <div>
-                <label className="text-xs font-medium text-muted-foreground block mb-1.5">Passwort</label>
-                <div className="relative">
-                  <input
-                    type={showPw ? "text" : "password"}
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    required
-                    autoComplete="current-password"
-                    className="w-full bg-muted/30 border border-border rounded-lg px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPw(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  >
-                    {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Error */}
-              {loginError && (
-                <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{loginError}</p>
-              )}
-
-              {/* Submit */}
-              <button
-                type="submit"
-                disabled={isLoggingIn}
-                className="w-full bg-blue-500 hover:bg-blue-600 disabled:opacity-50 text-white font-medium py-2.5 rounded-lg text-sm transition-colors"
-              >
-                {isLoggingIn ? "Verbinde…" : "Anmelden"}
-              </button>
-
-              <p className="text-[11px] text-muted-foreground text-center">
-                Das Token wird lokal auf diesem Gerät gespeichert — kein erneutes Anmelden nötig.
-              </p>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
