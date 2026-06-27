@@ -247,6 +247,8 @@ components:
           type: ["string", "null"]
         merchantCode:
           type: ["string", "null"]
+        redirectUri:
+          type: ["string", "null"]
 
     SumupSummary:
       type: object

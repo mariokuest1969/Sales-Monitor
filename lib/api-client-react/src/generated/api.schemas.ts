@@ -68,6 +68,8 @@ export interface SumupAuthStatus {
   merchantName?: string | null;
   /** @nullable */
   merchantCode?: string | null;
+  /** @nullable */
+  redirectUri?: string | null;
 }
 
 export type SumupSummaryTransactionsItem = {

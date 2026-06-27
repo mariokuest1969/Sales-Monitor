@@ -6,12 +6,14 @@ const router = Router();
 const CLIENT_ID = process.env["SUMUP_CLIENT_ID"]!;
 const CLIENT_SECRET = process.env["SUMUP_CLIENT_SECRET"]!;
 
-function getRedirectUri(req: import("express").Request): string {
-  // Use the host from the incoming request so redirect_uri always matches
-  // the domain the user is actually on (dev or production)
-  const host = req.headers["x-forwarded-host"] ?? req.headers["host"] ?? "";
-  const proto = req.headers["x-forwarded-proto"] ?? "https";
-  return `${proto}://${host}/api/auth/sumup/callback`;
+function getRedirectUri(_req?: import("express").Request): string {
+  // REPLIT_DOMAINS is always the correct external domain (dev or production)
+  // It's comma-separated; use the first entry
+  const domain = (process.env["REPLIT_DOMAINS"] ?? "").split(",")[0].trim();
+  if (domain) return `https://${domain}/api/auth/sumup/callback`;
+  // Fallback for local dev without REPLIT_DOMAINS
+  const host = _req?.headers["x-forwarded-host"] ?? _req?.headers["host"] ?? "localhost";
+  return `https://${host}/api/auth/sumup/callback`;
 }
 
 // GET /api/auth/sumup/login — returns OAuth URL
@@ -94,11 +96,12 @@ router.get("/auth/sumup/debug", (req, res) => {
 // GET /api/auth/sumup/status
 router.get("/auth/sumup/status", (req, res) => {
   const token = getToken();
+  const redirectUri = getRedirectUri(req);
   if (!token || !isTokenValid()) {
-    res.json({ connected: false, merchantName: null, merchantCode: null });
+    res.json({ connected: false, merchantName: null, merchantCode: null, redirectUri });
     return;
   }
-  res.json({ connected: true, merchantName: token.merchantName, merchantCode: token.merchantCode });
+  res.json({ connected: true, merchantName: token.merchantName, merchantCode: token.merchantCode, redirectUri });
 });
 
 // GET /api/auth/sumup/logout

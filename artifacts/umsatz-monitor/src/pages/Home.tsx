@@ -274,8 +274,31 @@ export default function Home() {
               </div>
 
               {!sumupAuth?.connected ? (
-                <div className="text-sm text-muted-foreground italic py-4 text-center">
-                  Verbinde dein SumUp-Konto um Kartenumsätze anzuzeigen.
+                <div className="space-y-3">
+                  <div className="text-sm text-muted-foreground italic py-2 text-center">
+                    Verbinde dein SumUp-Konto um Kartenumsätze anzuzeigen.
+                  </div>
+                  {sumupAuth?.redirectUri && (
+                    <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3">
+                      <div className="text-[11px] font-medium text-amber-400 mb-1.5">
+                        ⚠️ Diese URL muss im SumUp Developer-Portal eingetragen sein:
+                      </div>
+                      <div
+                        className="text-[11px] font-mono text-amber-300 break-all cursor-pointer select-all"
+                        onClick={(e) => {
+                          navigator.clipboard.writeText(sumupAuth.redirectUri ?? "");
+                          (e.target as HTMLElement).textContent = "✓ Kopiert!";
+                          setTimeout(() => { (e.target as HTMLElement).textContent = sumupAuth.redirectUri ?? ""; }, 2000);
+                        }}
+                        title="Klicken zum Kopieren"
+                      >
+                        {sumupAuth.redirectUri}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground mt-1.5">
+                        developer.sumup.com → Deine App → Redirect URLs → URL eintragen → Speichern
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-4">

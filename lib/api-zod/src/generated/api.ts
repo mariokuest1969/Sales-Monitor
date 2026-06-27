@@ -76,7 +76,8 @@ export const GetSumupLoginResponse = zod.object({
 export const GetSumupAuthStatusResponse = zod.object({
   "connected": zod.boolean(),
   "merchantName": zod.string().nullish(),
-  "merchantCode": zod.string().nullish()
+  "merchantCode": zod.string().nullish(),
+  "redirectUri": zod.string().nullish()
 })
 
 
