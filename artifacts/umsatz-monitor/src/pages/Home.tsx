@@ -3,7 +3,7 @@ import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthS
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
 import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, ArrowUpDown } from "lucide-react";
 
-type BonSort = "zeit" | "tisch";
+type BonSort = "zeit" | "tisch" | "artikel";
 
 export default function Home() {
   const [bonSort, setBonSort] = useState<BonSort>("zeit");
@@ -445,13 +445,13 @@ export default function Home() {
               </h3>
               <div className="flex items-center gap-1">
                 <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground mr-1" />
-                {(["zeit", "tisch"] as BonSort[]).map((s) => (
+                {(["zeit", "tisch", "artikel"] as BonSort[]).map((s) => (
                   <button
                     key={s}
                     onClick={() => setBonSort(s)}
                     className={`px-3 py-1 rounded text-xs font-medium transition-colors ${bonSort === s ? "bg-primary text-primary-foreground" : "bg-muted/40 text-muted-foreground hover:bg-muted"}`}
                   >
-                    {s === "zeit" ? "Zeit" : "Tisch"}
+                    {s === "zeit" ? "Zeit" : s === "tisch" ? "Tisch" : "Artikel"}
                   </button>
                 ))}
               </div>
@@ -484,6 +484,13 @@ export default function Home() {
                             ? new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
                             : tA.localeCompare(tB);
                         }
+                        if (bonSort === "artikel") {
+                          const nA = (a.itemName ?? "").toLowerCase();
+                          const nB = (b.itemName ?? "").toLowerCase();
+                          return nA === nB
+                            ? new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+                            : nA.localeCompare(nB, "de");
+                        }
                         return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
                       });
 
@@ -509,17 +516,20 @@ export default function Home() {
                         </tr>
                       );
 
-                      if (bonSort !== "tisch") return sorted.map(posRow);
+                      if (bonSort !== "tisch" && bonSort !== "artikel") return sorted.map(posRow);
 
-                      // Group by tableId and render with a subtotal row after each group
-                      const groups: { tableId: string | number; rows: typeof bonpos }[] = [];
+                      // Group by tableId or itemName and render with a subtotal row after each group
+                      const groupKey = (pos: typeof bonpos[0]) =>
+                        bonSort === "artikel" ? (pos.itemName ?? "") : String(pos.tableId ?? "");
+
+                      const groups: { label: string; rows: typeof bonpos }[] = [];
                       for (const pos of sorted) {
-                        const key = pos.tableId ?? "";
+                        const key = groupKey(pos);
                         const last = groups[groups.length - 1];
-                        if (last && last.tableId === key) {
+                        if (last && last.label === key) {
                           last.rows.push(pos);
                         } else {
-                          groups.push({ tableId: key, rows: [pos] });
+                          groups.push({ label: key, rows: [pos] });
                         }
                       }
 
@@ -528,12 +538,19 @@ export default function Home() {
                         <tr key={`subtotal-${gi}`} className="bg-muted/20 border-t border-border/60">
                           <td className="px-4 py-1.5 text-xs text-muted-foreground">Summe</td>
                           <td className="px-4 py-1.5 whitespace-nowrap">
-                            <span className="bg-primary/10 text-primary text-xs px-2 py-0.5 rounded font-medium">
-                              Tisch {group.tableId}
-                            </span>
+                            {bonSort === "tisch" ? (
+                              <span className="bg-primary/10 text-primary text-xs px-2 py-0.5 rounded font-medium">
+                                Tisch {group.label}
+                              </span>
+                            ) : null}
                           </td>
-                          <td className="px-4 py-1.5 text-xs text-muted-foreground">
-                            {group.rows.reduce((s, p) => s + (p.quantity ?? 1), 0)}× Positionen
+                          <td className="px-4 py-1.5 font-medium text-sm">
+                            {bonSort === "artikel" && (
+                              <span className="text-primary mr-1.5">
+                                {group.rows.reduce((s, p) => s + (p.quantity ?? 1), 0)}×
+                              </span>
+                            )}
+                            {bonSort === "artikel" ? group.label : `${group.rows.reduce((s, p) => s + (p.quantity ?? 1), 0)}× Positionen`}
                           </td>
                           <td className="px-4 py-1.5" />
                           <td className="px-4 py-1.5" />
