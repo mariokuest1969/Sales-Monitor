@@ -154,7 +154,7 @@ export default function Home() {
             <div className="h-8 w-px bg-border/50" />
             <div className="flex flex-col">
               <span className="text-xs text-muted-foreground">Ø pro Gast</span>
-              <span className="text-2xl font-bold tabular-nums">{formatEur((summary.brutto ?? 0) / guestCount)}</span>
+              <span className="text-2xl font-bold tabular-nums">{formatEur(((summary.brutto ?? 0) + (summary.umsatzfrei ?? 0)) / guestCount)}</span>
             </div>
           </>
         )}
@@ -201,7 +201,7 @@ export default function Home() {
                   <Activity className="w-4 h-4" /> Gesamtumsatz (Brutto)
                 </h3>
                 <div className="text-5xl font-bold font-mono text-foreground tracking-tight">
-                  {formatEur(summary?.brutto)}
+                  {formatEur((summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0))}
                 </div>
               </div>
               <div className="col-span-3 lg:col-span-2 grid grid-cols-2 gap-6 bg-card/50 rounded-xl border border-border/50 p-6">
