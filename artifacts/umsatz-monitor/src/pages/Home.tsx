@@ -392,7 +392,7 @@ export default function Home() {
                           className="hover:bg-muted/20 transition-colors"
                         >
                           <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(pos.timestamp)}</td>
-                          <td className="px-4 py-2">
+                          <td className="px-4 py-2 whitespace-nowrap">
                             <span className="bg-muted/50 text-muted-foreground text-xs px-2 py-0.5 rounded">
                               Tisch {pos.tableId}
                             </span>
