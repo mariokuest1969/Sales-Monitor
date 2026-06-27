@@ -75,11 +75,7 @@ router.get("/auth/sumup/callback", async (req, res) => {
     });
 
     req.log.info("SumUp OAuth connected successfully");
-    // Close the popup and refresh the parent
-    res.send(`<html><body><script>
-      if (window.opener) { window.opener.location.reload(); window.close(); }
-      else { window.location.href = '/'; }
-    </script><p>Verbunden! Dieses Fenster schließt sich automatisch.</p></body></html>`);
+    res.redirect("/");
   } catch (err) {
     req.log.error({ err }, "SumUp OAuth callback error");
     res.status(500).send("OAuth error");

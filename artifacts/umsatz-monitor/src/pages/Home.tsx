@@ -261,7 +261,7 @@ export default function Home() {
                     onClick={async () => {
                       const res = await fetch("/api/auth/sumup/login");
                       const { url } = await res.json();
-                      window.open(url, "sumup-login", "width=500,height=650,left=200,top=100");
+                      window.location.href = url;
                     }}
                     className="flex items-center gap-2 text-xs font-medium bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-md transition-colors"
                   >
