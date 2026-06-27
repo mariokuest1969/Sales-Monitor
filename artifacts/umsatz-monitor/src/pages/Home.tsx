@@ -1,6 +1,6 @@
 import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey } from "@workspace/api-client-react";
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
-import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, Link } from "lucide-react";
+import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink } from "lucide-react";
 
 export default function Home() {
   const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({ 
@@ -28,12 +28,6 @@ export default function Home() {
   });
 
   const isEmpty = !isSummaryLoading && (!summary || (summary.brutto === 0 && summary.umsatzfrei === 0 && summary.countOfBill === 0));
-
-  const handleSumupLogin = async () => {
-    const res = await fetch("/api/auth/sumup/login");
-    const { url } = await res.json();
-    window.open(url, "_blank", "width=600,height=700");
-  };
 
   return (
     <div className="min-h-screen bg-background text-foreground p-6 font-sans flex flex-col">
@@ -257,46 +251,50 @@ export default function Home() {
                   <CreditCard className="w-5 h-5 text-blue-400" />
                   SumUp Kartenumsätze (heute)
                 </h3>
-                {!sumupAuth?.connected ? (
-                  <button
-                    onClick={handleSumupLogin}
-                    className="flex items-center gap-2 text-xs font-medium bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-md transition-colors"
-                  >
-                    <Link className="w-3.5 h-3.5" />
-                    Mit SumUp verbinden
-                  </button>
-                ) : (
+                {sumupAuth?.connected ? (
                   <div className="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
                     {sumupAuth.merchantName || "Verbunden"}
                   </div>
+                ) : (
+                  <button
+                    onClick={async () => {
+                      const res = await fetch("/api/auth/sumup/login");
+                      const { url } = await res.json();
+                      window.open(url, "sumup-login", "width=500,height=650,left=200,top=100");
+                    }}
+                    className="flex items-center gap-2 text-xs font-medium bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-md transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Mit SumUp verbinden
+                  </button>
                 )}
               </div>
 
               {!sumupAuth?.connected ? (
                 <div className="space-y-3">
-                  <div className="text-sm text-muted-foreground italic py-2 text-center">
-                    Verbinde dein SumUp-Konto um Kartenumsätze anzuzeigen.
-                  </div>
+                  <p className="text-xs text-muted-foreground text-center py-1">
+                    Einmalig verbinden — danach automatisch.
+                  </p>
                   {sumupAuth?.redirectUri && (
-                    <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3">
-                      <div className="text-[11px] font-medium text-amber-400 mb-1.5">
-                        ⚠️ Diese URL muss im SumUp Developer-Portal eingetragen sein:
-                      </div>
+                    <div className="bg-amber-500/8 border border-amber-500/25 rounded-lg p-3 space-y-2">
+                      <p className="text-[11px] font-semibold text-amber-400">
+                        Vor dem ersten Login: Diese URL im SumUp Developer-Portal eintragen
+                      </p>
                       <div
-                        className="text-[11px] font-mono text-amber-300 break-all cursor-pointer select-all"
+                        className="font-mono text-[10px] text-amber-300 break-all bg-black/20 rounded px-2 py-1.5 cursor-pointer select-all"
                         onClick={(e) => {
                           navigator.clipboard.writeText(sumupAuth.redirectUri ?? "");
                           (e.target as HTMLElement).textContent = "✓ Kopiert!";
                           setTimeout(() => { (e.target as HTMLElement).textContent = sumupAuth.redirectUri ?? ""; }, 2000);
                         }}
-                        title="Klicken zum Kopieren"
+                        title="Tippen zum Kopieren"
                       >
                         {sumupAuth.redirectUri}
                       </div>
-                      <div className="text-[10px] text-muted-foreground mt-1.5">
-                        developer.sumup.com → Deine App → Redirect URLs → URL eintragen → Speichern
-                      </div>
+                      <p className="text-[10px] text-muted-foreground">
+                        developer.sumup.com → App auswählen → Redirect URLs → URL eintragen → Speichern
+                      </p>
                     </div>
                   )}
                 </div>

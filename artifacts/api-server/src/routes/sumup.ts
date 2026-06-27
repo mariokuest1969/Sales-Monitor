@@ -6,19 +6,16 @@ const router = Router();
 const CLIENT_ID = process.env["SUMUP_CLIENT_ID"]!;
 const CLIENT_SECRET = process.env["SUMUP_CLIENT_SECRET"]!;
 
-function getRedirectUri(_req?: import("express").Request): string {
-  // REPLIT_DOMAINS is always the correct external domain (dev or production)
-  // It's comma-separated; use the first entry
+function getRedirectUri(): string {
   const domain = (process.env["REPLIT_DOMAINS"] ?? "").split(",")[0].trim();
-  if (domain) return `https://${domain}/api/auth/sumup/callback`;
-  // Fallback for local dev without REPLIT_DOMAINS
-  const host = _req?.headers["x-forwarded-host"] ?? _req?.headers["host"] ?? "localhost";
-  return `https://${host}/api/auth/sumup/callback`;
+  return domain
+    ? `https://${domain}/api/auth/sumup/callback`
+    : "http://localhost/api/auth/sumup/callback";
 }
 
-// GET /api/auth/sumup/login — returns OAuth URL
+// GET /api/auth/sumup/login — redirect URL for OAuth
 router.get("/auth/sumup/login", (req, res) => {
-  const redirectUri = getRedirectUri(req);
+  const redirectUri = getRedirectUri();
   const params = new URLSearchParams({
     response_type: "code",
     client_id: CLIENT_ID,
@@ -27,19 +24,16 @@ router.get("/auth/sumup/login", (req, res) => {
   });
   const url = `https://api.sumup.com/authorize?${params.toString()}`;
   req.log.info({ redirectUri }, "SumUp OAuth login initiated");
-  res.json({ url });
+  res.json({ url, redirectUri });
 });
 
-// GET /api/auth/sumup/callback — OAuth callback, exchanges code for token
+// GET /api/auth/sumup/callback — exchange code for token
 router.get("/auth/sumup/callback", async (req, res) => {
   const code = req.query["code"] as string;
-  if (!code) {
-    res.status(400).send("Missing code");
-    return;
-  }
+  if (!code) { res.status(400).send("Missing code"); return; }
 
   try {
-    const redirectUri = getRedirectUri(req);
+    const redirectUri = getRedirectUri();
     const tokenRes = await fetch("https://api.sumup.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -55,7 +49,7 @@ router.get("/auth/sumup/callback", async (req, res) => {
     if (!tokenRes.ok) {
       const err = await tokenRes.text();
       req.log.error({ err }, "SumUp token exchange failed");
-      res.status(500).send("Token exchange failed");
+      res.status(500).send("Token exchange failed: " + err);
       return;
     }
 
@@ -81,22 +75,21 @@ router.get("/auth/sumup/callback", async (req, res) => {
     });
 
     req.log.info("SumUp OAuth connected successfully");
-    res.redirect("/");
+    // Close the popup and refresh the parent
+    res.send(`<html><body><script>
+      if (window.opener) { window.opener.location.reload(); window.close(); }
+      else { window.location.href = '/'; }
+    </script><p>Verbunden! Dieses Fenster schließt sich automatisch.</p></body></html>`);
   } catch (err) {
     req.log.error({ err }, "SumUp OAuth callback error");
     res.status(500).send("OAuth error");
   }
 });
 
-// GET /api/auth/sumup/debug — shows the redirect URI this server would use
-router.get("/auth/sumup/debug", (req, res) => {
-  res.json({ redirectUri: getRedirectUri(req) });
-});
-
 // GET /api/auth/sumup/status
 router.get("/auth/sumup/status", (req, res) => {
   const token = getToken();
-  const redirectUri = getRedirectUri(req);
+  const redirectUri = getRedirectUri();
   if (!token || !isTokenValid()) {
     res.json({ connected: false, merchantName: null, merchantCode: null, redirectUri });
     return;
@@ -105,11 +98,12 @@ router.get("/auth/sumup/status", (req, res) => {
 });
 
 // GET /api/auth/sumup/logout
-router.get("/auth/sumup/logout", (req, res) => {
+router.get("/auth/sumup/logout", (_req, res) => {
   clearToken();
   res.json({ ok: true });
 });
 
+// ── Transactions ─────────────────────────────────────────────────────────────
 interface SumupTx {
   id: string;
   transaction_code: string;
@@ -120,7 +114,6 @@ interface SumupTx {
   payment_type: string;
 }
 
-// Fetch ALL today's successful transactions with pagination
 async function fetchAllTodayTransactions(accessToken: string): Promise<SumupTx[]> {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -129,32 +122,28 @@ async function fetchAllTodayTransactions(accessToken: string): Promise<SumupTx[]
 
   const all: SumupTx[] = [];
   let oldestRef: string | undefined;
-  const PAGE_SIZE = 100;
 
   while (true) {
     const params = new URLSearchParams({
       newest_time: tomorrow.toISOString(),
       oldest_time: today.toISOString(),
-      limit: String(PAGE_SIZE),
+      limit: "100",
       statuses: "SUCCESSFUL",
       order: "descending",
     });
     if (oldestRef) params.set("oldest_ref", oldestRef);
 
-    const res = await fetch(`https://api.sumup.com/v0.1/me/transactions/history?${params}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-
+    const res = await fetch(
+      `https://api.sumup.com/v0.1/me/transactions/history?${params}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
     if (!res.ok) break;
 
     const data = await res.json() as { items?: SumupTx[] };
     const items = data.items ?? [];
     all.push(...items);
+    if (items.length < 100) break;
 
-    // If fewer than PAGE_SIZE items returned, we've reached the last page
-    if (items.length < PAGE_SIZE) break;
-
-    // Use the last item's transaction_code as cursor for next page
     const last = items[items.length - 1];
     if (!last?.transaction_code) break;
     oldestRef = last.transaction_code;
@@ -163,7 +152,7 @@ async function fetchAllTodayTransactions(accessToken: string): Promise<SumupTx[]
   return all;
 }
 
-// GET /api/sumup/transactions — all today's successful card transactions
+// GET /api/sumup/transactions
 router.get("/sumup/transactions", async (req, res) => {
   const token = getToken();
   if (!token || !isTokenValid()) {
@@ -173,21 +162,16 @@ router.get("/sumup/transactions", async (req, res) => {
 
   try {
     const items = await fetchAllTodayTransactions(token.accessToken);
-    const totalAmount = Math.round(items.reduce((sum, t) => sum + (t.amount ?? 0), 0) * 100) / 100;
-    const currency = items[0]?.currency ?? "EUR";
-
+    const totalAmount = Math.round(items.reduce((s, t) => s + (t.amount ?? 0), 0) * 100) / 100;
+    req.log.info({ count: items.length, totalAmount }, "SumUp transactions fetched");
     res.json({
       connected: true,
       totalAmount,
       count: items.length,
-      currency,
+      currency: items[0]?.currency ?? "EUR",
       transactions: items.map((t) => ({
-        id: t.id,
-        amount: t.amount,
-        currency: t.currency,
-        status: t.status,
-        timestamp: t.timestamp,
-        paymentType: t.payment_type,
+        id: t.id, amount: t.amount, currency: t.currency,
+        status: t.status, timestamp: t.timestamp, paymentType: t.payment_type,
       })),
     });
   } catch (err) {
