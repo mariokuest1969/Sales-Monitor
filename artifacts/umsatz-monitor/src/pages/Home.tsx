@@ -84,10 +84,10 @@ export default function Home() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
+        <div className="flex flex-col gap-6 flex-1">
           
           {/* Main Dashboard Area */}
-          <div className="lg:col-span-8 flex flex-col gap-6">
+          <div className="flex flex-col gap-6">
             
             {/* Top Row: Main Revenue Hero */}
             <div className="grid grid-cols-3 gap-6">
@@ -295,8 +295,8 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Right Column: Live Feed */}
-          <div className="lg:col-span-4 bg-card border border-border rounded-xl flex flex-col overflow-hidden shadow-lg h-[calc(100vh-140px)]">
+          {/* Bottom: Live Feed — full width */}
+          <div className="bg-card border border-border rounded-xl overflow-hidden shadow-lg">
             <div className="p-5 border-b border-border bg-muted/10 flex justify-between items-center">
               <h3 className="font-semibold flex items-center gap-2">
                 <Activity className="w-4 h-4 text-primary" /> Live Bon-Feed
@@ -304,38 +304,32 @@ export default function Home() {
               <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-md">Letzte {bonpos.length} Pos.</span>
             </div>
             
-            <div className="flex-1 overflow-y-auto p-2">
+            <div className="p-3">
               {bonpos.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-sm text-muted-foreground italic">
+                <div className="py-6 flex items-center justify-center text-sm text-muted-foreground italic">
                   Keine Positionen gefunden
                 </div>
               ) : (
-                <div className="space-y-1">
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-1">
                   {bonpos.map((pos, idx) => (
-                    <div 
-                      key={`${pos.bonId}-${pos.timestamp}-${idx}`} 
-                      className="group flex flex-col p-3 hover:bg-muted/30 rounded-lg transition-colors border border-transparent hover:border-border/50 animate-in slide-in-from-right-4 duration-300"
-                      style={{ animationDelay: `${idx * 50}ms` }}
+                    <div
+                      key={`${pos.bonId}-${pos.timestamp}-${idx}`}
+                      className="flex flex-col p-3 hover:bg-muted/30 rounded-lg transition-colors border border-transparent hover:border-border/50 animate-in slide-in-from-bottom-2 duration-300"
+                      style={{ animationDelay: `${idx * 30}ms` }}
                     >
                       <div className="flex justify-between items-start mb-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs text-muted-foreground/70 w-16">{formatTime(pos.timestamp)}</span>
-                          <span className="font-medium text-sm">
-                            <span className="text-primary mr-1">{pos.quantity}x</span> 
-                            {pos.itemName}
-                          </span>
-                        </div>
-                        <div className="font-mono text-sm font-semibold">{formatEur(pos.brutto)}</div>
-                      </div>
-                      <div className="flex justify-between items-center pl-18">
-                        <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                          <span className="bg-muted px-1.5 py-0.5 rounded">Tisch {pos.tableId}</span>
-                          <span>•</span>
-                          <span>{pos.category}</span>
-                        </div>
+                        <span className="font-mono text-xs text-muted-foreground/70">{formatTime(pos.timestamp)}</span>
                         <div className="text-[10px] text-muted-foreground border border-border/60 px-1.5 rounded">
-                          {pos.vatGroup === 1 ? '19%' : pos.vatGroup === 2 ? '7%' : 'Stfr.'} MwSt
+                          {pos.vatGroup === 1 ? '19%' : pos.vatGroup === 2 ? '7%' : 'Stfr.'}
                         </div>
+                      </div>
+                      <div className="font-medium text-sm leading-tight mb-1.5">
+                        <span className="text-primary mr-1">{pos.quantity}x</span>
+                        {pos.itemName}
+                      </div>
+                      <div className="flex justify-between items-end mt-auto">
+                        <span className="text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">Tisch {pos.tableId}</span>
+                        <span className="font-mono text-sm font-semibold">{formatEur(pos.brutto)}</span>
                       </div>
                     </div>
                   ))}
