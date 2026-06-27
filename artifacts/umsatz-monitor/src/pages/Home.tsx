@@ -11,15 +11,27 @@ export default function Home() {
   const [walkIn, setWalkIn] = useState<number>(() => parseInt(localStorage.getItem("guests_walkin") ?? "0", 10));
   const guestCount = reserviert + walkIn;
 
-  function updateReserviert(val: number) {
+  async function logGuests(category: "Reserviert" | "Walk-in", action: "+" | "-", newRes: number, newWalk: number) {
+    try {
+      await fetch("/api/guests/log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category, action, reserviert: newRes, walkIn: newWalk }),
+      });
+    } catch { /* non-blocking */ }
+  }
+
+  function updateReserviert(val: number, action: "+" | "-" = val > reserviert ? "+" : "-") {
     const n = Math.max(0, val);
     setReserviert(n);
     localStorage.setItem("guests_reserviert", String(n));
+    if (n !== reserviert) logGuests("Reserviert", action, n, walkIn);
   }
-  function updateWalkIn(val: number) {
+  function updateWalkIn(val: number, action: "+" | "-" = val > walkIn ? "+" : "-") {
     const n = Math.max(0, val);
     setWalkIn(n);
     localStorage.setItem("guests_walkin", String(n));
+    if (n !== walkIn) logGuests("Walk-in", action, reserviert, n);
   }
   const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({ 
     query: { refetchInterval: 10000, queryKey: getGetUmsatzSummaryQueryKey() } 
