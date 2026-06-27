@@ -7,6 +7,16 @@ type BonSort = "zeit" | "tisch";
 
 export default function Home() {
   const [bonSort, setBonSort] = useState<BonSort>("zeit");
+  const [guestCount, setGuestCount] = useState<number>(() => {
+    const saved = localStorage.getItem("guestCount");
+    return saved ? parseInt(saved, 10) : 0;
+  });
+
+  function updateGuests(val: number) {
+    const n = Math.max(0, val);
+    setGuestCount(n);
+    localStorage.setItem("guestCount", String(n));
+  }
   const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({ 
     query: { refetchInterval: 10000, queryKey: getGetUmsatzSummaryQueryKey() } 
   });
@@ -76,6 +86,33 @@ export default function Home() {
           </div>
         </div>
       </header>
+
+      {/* Guest counter bar */}
+      <div className="flex items-center gap-4 mb-4 px-4 py-3 bg-muted/10 border border-border/50 rounded-xl">
+        <Users className="w-4 h-4 text-muted-foreground shrink-0" />
+        <span className="text-sm text-muted-foreground font-medium">Gäste heute</span>
+        <div className="flex items-center gap-2 ml-auto">
+          <button
+            onClick={() => updateGuests(guestCount - 1)}
+            className="w-8 h-8 flex items-center justify-center rounded-md bg-muted/50 hover:bg-muted text-lg font-bold text-muted-foreground hover:text-foreground transition-colors select-none"
+          >−</button>
+          <input
+            type="number"
+            min={0}
+            value={guestCount}
+            onChange={(e) => updateGuests(parseInt(e.target.value) || 0)}
+            className="w-16 text-center text-xl font-bold bg-transparent border border-border/60 rounded-md py-1 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+          />
+          <button
+            onClick={() => updateGuests(guestCount + 1)}
+            className="w-8 h-8 flex items-center justify-center rounded-md bg-muted/50 hover:bg-muted text-lg font-bold text-muted-foreground hover:text-foreground transition-colors select-none"
+          >+</button>
+          <button
+            onClick={() => updateGuests(0)}
+            className="ml-2 text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
+          >zurücksetzen</button>
+        </div>
+      </div>
 
       {isEmpty ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center animate-in fade-in zoom-in duration-500">
