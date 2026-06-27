@@ -88,10 +88,10 @@ export default function Home() {
       </header>
 
       {/* Guest counter bar */}
-      <div className="flex items-center gap-4 mb-4 px-5 py-3 bg-muted/10 border border-border/50 rounded-xl">
+      <div className="flex items-center gap-6 mb-4 px-5 py-3 bg-muted/10 border border-border/50 rounded-xl">
         <Users className="w-4 h-4 text-muted-foreground shrink-0" />
         <span className="text-sm text-muted-foreground font-medium">Gäste heute</span>
-        <div className="flex items-center gap-3 ml-auto">
+        <div className="flex items-center gap-3">
           <button
             onClick={() => updateGuests(guestCount - 1)}
             className="w-11 h-11 flex items-center justify-center rounded-lg bg-muted hover:bg-muted/80 active:scale-95 text-2xl font-bold text-foreground transition-all select-none border border-border/60"
@@ -103,9 +103,21 @@ export default function Home() {
           >+</button>
           <button
             onClick={() => updateGuests(0)}
-            className="ml-3 text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
+            className="ml-1 text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
           >zurücksetzen</button>
         </div>
+
+        {guestCount > 0 && summary && (
+          <>
+            <div className="h-8 w-px bg-border/50 mx-2" />
+            <div className="flex flex-col">
+              <span className="text-xs text-muted-foreground">Ø pro Gast</span>
+              <span className="text-xl font-bold tabular-nums">
+                {formatEur((summary.brutto ?? 0) / guestCount)}
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       {isEmpty ? (
