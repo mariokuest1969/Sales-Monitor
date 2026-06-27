@@ -11,27 +11,31 @@ export default function Home() {
   const [walkIn, setWalkIn] = useState<number>(() => parseInt(localStorage.getItem("guests_walkin") ?? "0", 10));
   const guestCount = reserviert + walkIn;
 
-  async function logGuests(category: "Reserviert" | "Walk-in", action: "+" | "-", newRes: number, newWalk: number) {
+  const [confirmed, setConfirmed] = useState(false);
+
+  function updateReserviert(val: number) {
+    const n = Math.max(0, val);
+    setReserviert(n);
+    localStorage.setItem("guests_reserviert", String(n));
+    setConfirmed(false);
+  }
+  function updateWalkIn(val: number) {
+    const n = Math.max(0, val);
+    setWalkIn(n);
+    localStorage.setItem("guests_walkin", String(n));
+    setConfirmed(false);
+  }
+
+  async function confirmGuests() {
     try {
       await fetch("/api/guests/log", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category, action, reserviert: newRes, walkIn: newWalk }),
+        body: JSON.stringify({ category: "Gesamt", action: "+", reserviert, walkIn }),
       });
+      setConfirmed(true);
+      setTimeout(() => setConfirmed(false), 3000);
     } catch { /* non-blocking */ }
-  }
-
-  function updateReserviert(val: number, action: "+" | "-" = val > reserviert ? "+" : "-") {
-    const n = Math.max(0, val);
-    setReserviert(n);
-    localStorage.setItem("guests_reserviert", String(n));
-    if (n !== reserviert) logGuests("Reserviert", action, n, walkIn);
-  }
-  function updateWalkIn(val: number, action: "+" | "-" = val > walkIn ? "+" : "-") {
-    const n = Math.max(0, val);
-    setWalkIn(n);
-    localStorage.setItem("guests_walkin", String(n));
-    if (n !== walkIn) logGuests("Walk-in", action, reserviert, n);
   }
   const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({ 
     query: { refetchInterval: 10000, queryKey: getGetUmsatzSummaryQueryKey() } 
@@ -155,10 +159,22 @@ export default function Home() {
           </>
         )}
 
-        <button
-          onClick={() => { updateReserviert(0); updateWalkIn(0); }}
-          className="ml-auto text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
-        >zurücksetzen</button>
+        <div className="ml-auto flex items-center gap-3">
+          <button
+            onClick={confirmGuests}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all active:scale-95 ${
+              confirmed
+                ? "bg-green-600/20 text-green-400 border border-green-600/40"
+                : "bg-primary text-primary-foreground hover:bg-primary/90"
+            }`}
+          >
+            {confirmed ? "✓ Gespeichert" : "Bestätigen"}
+          </button>
+          <button
+            onClick={() => { updateReserviert(0); updateWalkIn(0); }}
+            className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
+          >zurücksetzen</button>
+        </div>
       </div>
 
       {isEmpty ? (
