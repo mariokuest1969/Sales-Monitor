@@ -9,30 +9,38 @@ const LOG_FILE = process.env["GUESTS_LOG_FILE"] ?? "/home/runner/workspace/guest
 const DROPBOX_DEST = process.env["GUESTS_DROPBOX_PATH"] ?? "/Apps/roc.Kasse/Gaeste_Log.csv";
 const CSV_HEADER = "Zeitstempel,Kategorie,Aktion,Reserviert,Walk-in,Gesamt\n";
 
+// Use formatToParts for reliable Europe/Berlin timestamps (handles CET/CEST automatically)
+const berlinFmt = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "Europe/Berlin",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
+function nowTimestamp(): string {
+  const parts = berlinFmt.formatToParts(new Date());
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;
+}
+
 function ensureHeader() {
   if (!fs.existsSync(LOG_FILE)) {
     fs.writeFileSync(LOG_FILE, CSV_HEADER, "utf8");
   }
 }
 
-function nowTimestamp(): string {
-  return new Date().toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).replace("T", " ");
-}
-
 async function syncToDropbox(csvContent: string): Promise<void> {
   try {
     const connectors = new ReplitConnectors();
 
-    // Step 1: get a temporary upload link via api.dropboxapi.com (same trick as download)
     const linkRes = await connectors.proxy("dropbox", "/2/files/get_temporary_upload_link", {
       method: "POST",
       body: {
-        commit_info: {
-          path: DROPBOX_DEST,
-          mode: "overwrite",
-          autorename: false,
-          mute: true,
-        },
+        commit_info: { path: DROPBOX_DEST, mode: "overwrite", autorename: false, mute: true },
         duration: 3600.0,
       },
     });
@@ -45,7 +53,6 @@ async function syncToDropbox(csvContent: string): Promise<void> {
 
     const { link } = await linkRes.json() as { link: string };
 
-    // Step 2: PUT the CSV content directly to the temporary link (no auth needed)
     const uploadRes = await fetch(link, {
       method: "POST",
       headers: { "Content-Type": "application/octet-stream" },
@@ -71,21 +78,30 @@ router.post("/guests/log", async (req, res) => {
   };
 
   const timestamp = nowTimestamp();
-  const aktion = "Bestätigt";
-  const line = `${timestamp},${category},${aktion},${reserviert},${walkIn},${reserviert + walkIn}\n`;
+  const line = `${timestamp},${category},Bestätigt,${reserviert},${walkIn},${reserviert + walkIn}\n`;
 
   try {
     ensureHeader();
     fs.appendFileSync(LOG_FILE, line, "utf8");
-
-    // Upload full CSV to Dropbox (best-effort, non-blocking)
     const csvContent = fs.readFileSync(LOG_FILE, "utf8");
-    syncToDropbox(csvContent).catch(() => {/* already logged */});
-
+    syncToDropbox(csvContent).catch(() => {});
     res.json({ ok: true, timestamp });
   } catch (err) {
     req.log.error({ err }, "Failed to write guests log");
     res.status(500).json({ ok: false, error: "Write failed" });
+  }
+});
+
+// Reset: overwrite local file with header only, sync empty CSV to Dropbox
+router.post("/guests/reset", async (req, res) => {
+  try {
+    fs.writeFileSync(LOG_FILE, CSV_HEADER, "utf8");
+    syncToDropbox(CSV_HEADER).catch(() => {});
+    logger.info("Guests log reset");
+    res.json({ ok: true });
+  } catch (err) {
+    req.log.error({ err }, "Failed to reset guests log");
+    res.status(500).json({ ok: false, error: "Reset failed" });
   }
 });
 

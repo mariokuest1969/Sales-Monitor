@@ -14,16 +14,20 @@ export default function Home() {
   const [confirmed, setConfirmed] = useState(false);
 
   function updateReserviert(val: number) {
-    const n = Math.max(0, val);
-    setReserviert(n);
-    localStorage.setItem("guests_reserviert", String(n));
+    setReserviert(val);
+    localStorage.setItem("guests_reserviert", String(val));
     setConfirmed(false);
   }
   function updateWalkIn(val: number) {
-    const n = Math.max(0, val);
-    setWalkIn(n);
-    localStorage.setItem("guests_walkin", String(n));
+    setWalkIn(val);
+    localStorage.setItem("guests_walkin", String(val));
     setConfirmed(false);
+  }
+
+  async function resetLog() {
+    try {
+      await fetch("/api/guests/reset", { method: "POST" });
+    } catch { /* non-blocking */ }
   }
 
   async function confirmGuests() {
@@ -170,10 +174,15 @@ export default function Home() {
           >
             {confirmed ? "✓ Gespeichert" : "Bestätigen"}
           </button>
+          <div className="h-5 w-px bg-border/50" />
           <button
             onClick={() => { updateReserviert(0); updateWalkIn(0); }}
             className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
-          >zurücksetzen</button>
+          >Zähler zurücksetzen</button>
+          <button
+            onClick={() => { if (confirm("Log-Datei in Dropbox leeren?")) resetLog(); }}
+            className="text-xs text-red-500/70 hover:text-red-400 underline underline-offset-2 transition-colors"
+          >Log leeren</button>
         </div>
       </div>
 
