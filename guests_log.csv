@@ -21,3 +21,4 @@ Zeitstempel,Kategorie,Aktion,Reserviert,Walk-in,Gesamt
 2026-07-03 19:16:50,DebugConnShape2,Bestätigt,1,0,1
 2026-07-03 19:18:09,FreshPathTest,Bestätigt,1,0,1
 2026-07-03 19:18:52,ConnShapeTest2,Bestätigt,1,0,1
+2026-07-03 22:54:39,WriteScopeFixedTest,Bestätigt,2,1,3

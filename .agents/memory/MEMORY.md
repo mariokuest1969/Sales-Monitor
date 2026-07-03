@@ -1,1 +1,2 @@
 - [Dropbox file download via connectors-sdk](dropbox-download.md) — proxy routes to api.dropboxapi.com; use get_temporary_link then fetch to get file content
+- [Dropbox connector write scope](dropbox-upload-scope.md) — shared platform credentials cap Dropbox to read-only scopes; upload 409s are a permissions issue, not a code bug
