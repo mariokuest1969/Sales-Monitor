@@ -1,7 +1,36 @@
 import { Router } from "express";
 import fs from "fs";
+import https from "https";
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { logger } from "../lib/logger";
+
+function uploadViaHttps(link: string, body: string): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const url = new URL(link);
+    const bodyBuffer = Buffer.from(body, "utf8");
+    const req = https.request(
+      {
+        hostname: url.hostname,
+        path: `${url.pathname}${url.search}`,
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "Content-Length": bodyBuffer.length,
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString("utf8") });
+        });
+      }
+    );
+    req.on("error", reject);
+    req.write(bodyBuffer);
+    req.end();
+  });
+}
 
 const router = Router();
 
@@ -53,14 +82,10 @@ async function syncToDropbox(csvContent: string): Promise<void> {
 
     const { link } = await linkRes.json() as { link: string };
 
-    const uploadRes = await fetch(link, {
-      method: "POST",
-      headers: { "Content-Type": "application/octet-stream" },
-      body: csvContent,
-    });
+    const uploadRes = await uploadViaHttps(link, csvContent);
 
-    if (!uploadRes.ok) {
-      logger.warn({ status: uploadRes.status }, "Dropbox temporary upload failed");
+    if (uploadRes.status < 200 || uploadRes.status >= 300) {
+      logger.warn({ status: uploadRes.status, errText: uploadRes.text }, "Dropbox temporary upload failed");
     } else {
       logger.info({ dest: DROPBOX_DEST }, "Guests CSV uploaded to Dropbox");
     }
