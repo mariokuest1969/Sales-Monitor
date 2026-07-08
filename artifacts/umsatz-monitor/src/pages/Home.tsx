@@ -145,13 +145,16 @@ export default function Home() {
         (summary?.netto7 ?? 0).toFixed(2).replace(".", ","),
         (summary?.vat7 ?? 0).toFixed(2).replace(".", ","),
       ],
-      ...(((summary?.umsatzfrei ?? 0) !== 0)
+      ...(((summary?.umsatzfrei ?? 0) > 0)
         ? [["Steuerfrei", (summary?.umsatzfrei ?? 0).toFixed(2).replace(".", ","), (summary?.umsatzfrei ?? 0).toFixed(2).replace(".", ","), "0,00"]]
+        : []),
+      ...(((summary?.umsatzfrei ?? 0) < 0)
+        ? [["Gutscheine eingelöst", (summary?.umsatzfrei ?? 0).toFixed(2).replace(".", ","), (summary?.umsatzfrei ?? 0).toFixed(2).replace(".", ","), "0,00"]]
         : []),
       [
         "Gesamt",
-        ((summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0)).toFixed(2).replace(".", ","),
-        ((summary?.netto ?? 0) + (summary?.umsatzfrei ?? 0)).toFixed(2).replace(".", ","),
+        ((summary?.brutto ?? 0) + Math.max(0, summary?.umsatzfrei ?? 0)).toFixed(2).replace(".", ","),
+        ((summary?.netto ?? 0) + Math.max(0, summary?.umsatzfrei ?? 0)).toFixed(2).replace(".", ","),
         (summary?.vat ?? 0).toFixed(2).replace(".", ","),
       ],
       [],
@@ -345,7 +348,7 @@ export default function Home() {
                 </button>
               </div>
               <div className="text-5xl font-bold font-mono text-foreground tracking-tight">
-                {formatEur((summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0))}
+                {formatEur((summary?.brutto ?? 0) + Math.max(0, summary?.umsatzfrei ?? 0))}
               </div>
             </div>
             <div className="col-span-3 lg:col-span-2 grid grid-cols-2 gap-6 bg-card/50 rounded-xl border border-border/50 p-6">
@@ -436,11 +439,11 @@ export default function Home() {
                       <Banknote className="w-5 h-5 text-emerald-400" />
                       <div>
                         <div className="font-medium text-sm">Bar Umsatz</div>
-                        <div className="text-[11px] text-muted-foreground">Brutto + Steuerfrei − Karte</div>
+                        <div className="text-[11px] text-muted-foreground">Gesamtumsatz − Karte</div>
                       </div>
                     </div>
                     <span className="font-mono font-semibold text-lg text-emerald-400">
-                      {formatEur(Math.max(0, (summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0) - (sumupData?.totalAmount ?? 0)))}
+                      {formatEur(Math.max(0, (summary?.brutto ?? 0) + Math.max(0, summary?.umsatzfrei ?? 0) - (sumupData?.totalAmount ?? 0)))}
                     </span>
                   </div>
                 )}
@@ -468,6 +471,18 @@ export default function Home() {
                       <span className="font-medium">Steuerfrei</span>
                     </div>
                     <span className="font-mono font-semibold text-lg">{formatEur(summary?.umsatzfrei)}</span>
+                  </div>
+                )}
+                {(summary?.umsatzfrei ?? 0) < 0 && (
+                  <div className="flex items-center justify-between bg-violet-500/10 p-3 rounded-lg border border-violet-500/20">
+                    <div className="flex items-center gap-3">
+                      <Tag className="w-5 h-5 text-violet-400" />
+                      <div>
+                        <div className="font-medium text-sm">Gutscheine eingelöst</div>
+                        <div className="text-[11px] text-muted-foreground">im Gesamtumsatz enthalten</div>
+                      </div>
+                    </div>
+                    <span className="font-mono font-semibold text-lg text-violet-400">{formatEur(summary?.umsatzfrei)}</span>
                   </div>
                 )}
               </div>
