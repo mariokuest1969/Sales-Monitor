@@ -207,7 +207,7 @@ export function parseBonpos(limit = 50): Bonpos[] {
 
       bonposList.push({ bonId, timestamp, tableId, itemId, itemName, quantity, price, vatGroup, category, storno: false });
 
-    } else if (type === "Article" && parts[3]?.trim() === "Deleted item " && parts[10]?.trim() === "Storno") {
+    } else if (type === "Article" && parts[3]?.trim() === "Deleted item" && parts[10]?.trim() === "Storno") {
       // Storno: Article/Deleted item line
       // parts[1] = German date, parts[4] = "qty * ", parts[5] = itemName
       // parts[7] = price, parts[8] = VAT%, parts[9] = tableId, parts[13] = category
