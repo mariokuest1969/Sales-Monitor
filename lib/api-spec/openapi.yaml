@@ -100,6 +100,22 @@ paths:
               schema:
                 $ref: "#/components/schemas/SumupSummary"
 
+  /umsatz/rechnungen:
+    get:
+      operationId: getRechnungen
+      tags: [umsatz]
+      summary: Rechnungsjournal
+      description: Gibt alle abgeschlagenen Rechnungen mit Steueraufschlüsselung zurück
+      responses:
+        "200":
+          description: Rechnungsliste
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Rechnung"
+
   /umsatz/status:
     get:
       operationId: getUmsatzStatus
@@ -211,6 +227,7 @@ components:
         - netto
         - ust
         - category
+        - storno
       properties:
         bonId:
           type: string
@@ -227,7 +244,7 @@ components:
           type: number
         vatGroup:
           type: integer
-          description: 1 = 19%, 2 = 7%
+          description: 1 = 19%, 2 = 7%, 0 = steuerfrei
         brutto:
           type: number
         netto:
@@ -236,6 +253,57 @@ components:
           type: number
         category:
           type: string
+        storno:
+          type: boolean
+          description: true wenn diese Position storniert wurde
+
+    Rechnung:
+      type: object
+      required:
+        - bonNr
+        - timestamp
+        - tableId
+        - openedAt
+        - paymentType
+        - brutto
+        - brutto19
+        - netto19
+        - vat19
+        - brutto7
+        - netto7
+        - vat7
+        - bruttoSteuerFrei
+      properties:
+        bonNr:
+          type: string
+        timestamp:
+          type: string
+          description: ISO Timestamp Abschluss
+        tableId:
+          type: string
+        openedAt:
+          type: string
+          description: ISO Timestamp Tisch eröffnet
+        paymentType:
+          type: string
+          description: Zahlungsart (bar, card, etc.)
+        brutto:
+          type: number
+          description: Gesamtbetrag brutto
+        brutto19:
+          type: number
+        netto19:
+          type: number
+        vat19:
+          type: number
+        brutto7:
+          type: number
+        netto7:
+          type: number
+        vat7:
+          type: number
+        bruttoSteuerFrei:
+          type: number
 
     SumupAuthStatus:
       type: object

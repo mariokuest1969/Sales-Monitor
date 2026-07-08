@@ -19,6 +19,7 @@ import type {
   Bonpos,
   GetSumupLogin200,
   HealthStatus,
+  Rechnung,
   SumupAuthStatus,
   SumupSummary,
   UmsatzStatus,
@@ -505,6 +506,84 @@ export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSum
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetSumupTransactionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetRechnungenUrl = () => {
+
+
+
+
+  return `/api/umsatz/rechnungen`
+}
+
+/**
+ * Gibt alle abgeschlagenen Rechnungen mit Steueraufschlüsselung zurück
+ * @summary Rechnungsjournal
+ */
+export const getRechnungen = async ( options?: RequestInit): Promise<Rechnung[]> => {
+
+  return customFetch<Rechnung[]>(getGetRechnungenUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRechnungenQueryKey = () => {
+    return [
+    `/api/umsatz/rechnungen`
+    ] as const;
+    }
+
+
+export const getGetRechnungenQueryOptions = <TData = Awaited<ReturnType<typeof getRechnungen>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRechnungen>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRechnungenQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRechnungen>>> = ({ signal }) => getRechnungen({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRechnungen>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRechnungenQueryResult = NonNullable<Awaited<ReturnType<typeof getRechnungen>>>
+export type GetRechnungenQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Rechnungsjournal
+ */
+
+export function useGetRechnungen<TData = Awaited<ReturnType<typeof getRechnungen>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRechnungen>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRechnungenQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

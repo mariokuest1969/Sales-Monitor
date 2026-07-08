@@ -1,9 +1,21 @@
 import { useState } from "react";
-import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey } from "@workspace/api-client-react";
+import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey } from "@workspace/api-client-react";
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
-import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, ArrowUpDown } from "lucide-react";
+import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, ArrowUpDown, Download, BookOpen, XCircle } from "lucide-react";
 
 type BonSort = "zeit" | "tisch" | "artikel";
+
+function downloadCsv(filename: string, rows: string[][]): void {
+  const bom = "\uFEFF";
+  const content = bom + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export default function Home() {
   const [bonSort, setBonSort] = useState<BonSort>("zeit");
@@ -41,16 +53,17 @@ export default function Home() {
       setTimeout(() => setConfirmed(false), 3000);
     } catch { /* non-blocking */ }
   }
-  const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({ 
-    query: { refetchInterval: 10000, queryKey: getGetUmsatzSummaryQueryKey() } 
+
+  const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({
+    query: { refetchInterval: 10000, queryKey: getGetUmsatzSummaryQueryKey() }
   });
-  
-  const { data: bonpos = [] } = useGetBonpos({ 
-    query: { refetchInterval: 10000, queryKey: getGetBonposQueryKey() } 
+
+  const { data: bonpos = [] } = useGetBonpos({
+    query: { refetchInterval: 10000, queryKey: getGetBonposQueryKey() }
   });
-  
-  const { data: status } = useGetUmsatzStatus({ 
-    query: { refetchInterval: 10000, queryKey: getGetUmsatzStatusQueryKey() } 
+
+  const { data: status } = useGetUmsatzStatus({
+    query: { refetchInterval: 10000, queryKey: getGetUmsatzStatusQueryKey() }
   });
 
   const { data: sumupAuth } = useGetSumupAuthStatus({
@@ -58,14 +71,85 @@ export default function Home() {
   });
 
   const { data: sumupData } = useGetSumupTransactions({
-    query: { 
-      refetchInterval: 30000, 
+    query: {
+      refetchInterval: 30000,
       queryKey: getGetSumupTransactionsQueryKey(),
       enabled: sumupAuth?.connected === true,
     }
   });
 
+  const { data: rechnungen = [] } = useGetRechnungen({
+    query: { refetchInterval: 30000, queryKey: getGetRechnungenQueryKey() }
+  });
+
   const isEmpty = !isSummaryLoading && (!summary || (summary.brutto === 0 && summary.umsatzfrei === 0 && summary.countOfBill === 0));
+
+  // --- CSV export helpers ---
+  function exportSumupCsv() {
+    const txs = [...(sumupData?.transactions ?? [])].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    const rows: string[][] = [["Zeit", "Zahlungsart", "Status", "Betrag (EUR)"]];
+    for (const tx of txs) {
+      rows.push([formatTime(tx.timestamp), tx.paymentType ?? "Karte", tx.status, tx.amount.toFixed(2).replace(".", ",")]);
+    }
+    rows.push(["", "", "Gesamt", (sumupData?.totalAmount ?? 0).toFixed(2).replace(".", ",")]);
+    downloadCsv("sumup_transaktionen.csv", rows);
+  }
+
+  function exportBonFeedCsv() {
+    const sorted = [...bonpos].sort((a, b) => {
+      if (bonSort === "tisch") {
+        const tA = String(a.tableId ?? "").padStart(10, "0");
+        const tB = String(b.tableId ?? "").padStart(10, "0");
+        return tA === tB ? new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime() : tA.localeCompare(tB);
+      }
+      if (bonSort === "artikel") {
+        const nA = (a.itemName ?? "").toLowerCase();
+        const nB = (b.itemName ?? "").toLowerCase();
+        return nA === nB ? new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime() : nA.localeCompare(nB, "de");
+      }
+      return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+    });
+    const rows: string[][] = [["Zeit", "Tisch", "Artikel", "Kategorie", "MwSt", "Menge", "Betrag (EUR)", "Storno"]];
+    for (const p of sorted) {
+      rows.push([
+        formatTime(p.timestamp),
+        String(p.tableId),
+        p.itemName,
+        p.category,
+        p.vatGroup === 1 ? "19%" : p.vatGroup === 2 ? "7%" : "Stfr.",
+        String(p.quantity),
+        Math.abs(p.brutto).toFixed(2).replace(".", ","),
+        p.storno ? "Storno" : "",
+      ]);
+    }
+    const total = bonpos.reduce((s, p) => s + (p.brutto ?? 0), 0);
+    rows.push(["", "", "", "", "", "", total.toFixed(2).replace(".", ","), ""]);
+    downloadCsv("bon_feed.csv", rows);
+  }
+
+  function exportRechnungenCsv() {
+    const rows: string[][] = [["Zeit", "Bon-Nr.", "Tisch", "Eröffnet", "Zahlungsart", "Brutto 19%", "Netto 19%", "MwSt 19%", "Brutto 7%", "Netto 7%", "MwSt 7%", "Steuerfrei", "Gesamt (EUR)"]];
+    for (const r of rechnungen) {
+      rows.push([
+        formatTime(r.timestamp),
+        r.bonNr,
+        r.tableId,
+        formatTime(r.openedAt),
+        r.paymentType,
+        r.brutto19.toFixed(2).replace(".", ","),
+        r.netto19.toFixed(2).replace(".", ","),
+        r.vat19.toFixed(2).replace(".", ","),
+        r.brutto7.toFixed(2).replace(".", ","),
+        r.netto7.toFixed(2).replace(".", ","),
+        r.vat7.toFixed(2).replace(".", ","),
+        r.bruttoSteuerFrei.toFixed(2).replace(".", ","),
+        r.brutto.toFixed(2).replace(".", ","),
+      ]);
+    }
+    const totalBrutto = rechnungen.reduce((s, r) => s + r.brutto, 0);
+    rows.push(["", "", "", "", "Gesamt", "", "", "", "", "", "", "", totalBrutto.toFixed(2).replace(".", ",")]);
+    downloadCsv("rechnungsjournal.csv", rows);
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground p-6 font-sans flex flex-col">
@@ -73,7 +157,7 @@ export default function Home() {
       <header className="flex items-center justify-between border-b border-border/60 pb-5 mb-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-3">
-            roc.Kasse <span className="text-muted-foreground font-normal text-xl">|</span> 
+            roc.Kasse <span className="text-muted-foreground font-normal text-xl">|</span>
             <span className="text-primary">{summary?.restaurant || "Umsatz Monitor"}</span>
           </h1>
         </div>
@@ -115,7 +199,6 @@ export default function Home() {
       <div className="flex flex-wrap items-center gap-4 mb-4 px-5 py-3 bg-muted/10 border border-border/50 rounded-xl">
         <Users className="w-4 h-4 text-muted-foreground shrink-0" />
 
-        {/* Reserviert */}
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground font-medium w-20">Reserviert</span>
           <button
@@ -131,7 +214,6 @@ export default function Home() {
 
         <div className="h-8 w-px bg-border/50" />
 
-        {/* Walk-in */}
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground font-medium w-20">Walk-in</span>
           <button
@@ -147,7 +229,6 @@ export default function Home() {
 
         <div className="h-8 w-px bg-border/50" />
 
-        {/* Total */}
         <div className="flex flex-col">
           <span className="text-xs text-muted-foreground">Gesamt</span>
           <span className="text-2xl font-bold tabular-nums">{guestCount}</span>
@@ -198,181 +279,179 @@ export default function Home() {
         </div>
       ) : (
         <div className="flex flex-col gap-6 flex-1">
-          
-          {/* Main Dashboard Area */}
-          <div className="flex flex-col gap-6">
-            
-            {/* Top Row: Main Revenue Hero */}
-            <div className="grid grid-cols-3 gap-6">
-              <div className="col-span-3 lg:col-span-1 bg-card rounded-xl border border-border p-6 flex flex-col justify-center shadow-lg relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-bl-full -z-10 blur-2xl"></div>
-                <h3 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
-                  <Activity className="w-4 h-4" /> Gesamtumsatz (Brutto)
-                </h3>
-                <div className="text-5xl font-bold font-mono text-foreground tracking-tight">
-                  {formatEur((summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0))}
+
+          {/* Top Row: Main Revenue Hero */}
+          <div className="grid grid-cols-3 gap-6">
+            <div className="col-span-3 lg:col-span-1 bg-card rounded-xl border border-border p-6 flex flex-col justify-center shadow-lg relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-bl-full -z-10 blur-2xl"></div>
+              <h3 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
+                <Activity className="w-4 h-4" /> Gesamtumsatz (Brutto)
+              </h3>
+              <div className="text-5xl font-bold font-mono text-foreground tracking-tight">
+                {formatEur((summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0))}
+              </div>
+            </div>
+            <div className="col-span-3 lg:col-span-2 grid grid-cols-2 gap-6 bg-card/50 rounded-xl border border-border/50 p-6">
+              <div>
+                <h3 className="text-sm font-medium text-muted-foreground mb-1">Netto</h3>
+                <div className="text-3xl font-semibold font-mono text-foreground/90">
+                  {formatEur(summary?.netto)}
                 </div>
               </div>
-              <div className="col-span-3 lg:col-span-2 grid grid-cols-2 gap-6 bg-card/50 rounded-xl border border-border/50 p-6">
-                <div>
-                  <h3 className="text-sm font-medium text-muted-foreground mb-1">Netto</h3>
-                  <div className="text-3xl font-semibold font-mono text-foreground/90">
-                    {formatEur(summary?.netto)}
-                  </div>
-                </div>
-                <div>
-                  <h3 className="text-sm font-medium text-muted-foreground mb-1">MwSt Gesamt</h3>
-                  <div className="text-3xl font-semibold font-mono text-foreground/90">
-                    {formatEur(summary?.vat)}
-                  </div>
+              <div>
+                <h3 className="text-sm font-medium text-muted-foreground mb-1">MwSt Gesamt</h3>
+                <div className="text-3xl font-semibold font-mono text-foreground/90">
+                  {formatEur(summary?.vat)}
                 </div>
               </div>
             </div>
+          </div>
 
-            {/* Middle Row: Tax Breakdown */}
-            <div className="grid grid-cols-2 gap-6">
-              {/* 19% Group (Getränke) */}
-              <div className="bg-card rounded-xl border border-border p-5">
-                <div className="flex justify-between items-center mb-6">
-                  <h3 className="font-medium flex items-center gap-2 text-lg">
-                    <Coffee className="w-5 h-5 text-primary" /> 19% Getränke
-                  </h3>
-                  <div className="text-xs font-mono bg-muted px-2 py-1 rounded text-muted-foreground">Grp. 1</div>
-                </div>
-                <div className="space-y-4">
-                  <div className="flex justify-between items-end border-b border-border/50 pb-3">
-                    <span className="text-sm text-muted-foreground">Brutto</span>
-                    <span className="font-mono text-xl font-medium">{formatEur(summary?.brutto19)}</span>
-                  </div>
-                  <div className="flex justify-between items-end border-b border-border/50 pb-3">
-                    <span className="text-sm text-muted-foreground">Netto</span>
-                    <span className="font-mono text-lg">{formatEur(summary?.netto19)}</span>
-                  </div>
-                  <div className="flex justify-between items-end">
-                    <span className="text-sm text-muted-foreground">Steuer</span>
-                    <span className="font-mono text-lg text-primary/80">{formatEur(summary?.vat19)}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* 7% Group (Speisen) */}
-              <div className="bg-card rounded-xl border border-border p-5">
-                <div className="flex justify-between items-center mb-6">
-                  <h3 className="font-medium flex items-center gap-2 text-lg">
-                    <Utensils className="w-5 h-5 text-primary" /> 7% Speisen
-                  </h3>
-                  <div className="text-xs font-mono bg-muted px-2 py-1 rounded text-muted-foreground">Grp. 2</div>
-                </div>
-                <div className="space-y-4">
-                  <div className="flex justify-between items-end border-b border-border/50 pb-3">
-                    <span className="text-sm text-muted-foreground">Brutto</span>
-                    <span className="font-mono text-xl font-medium">{formatEur(summary?.brutto7)}</span>
-                  </div>
-                  <div className="flex justify-between items-end border-b border-border/50 pb-3">
-                    <span className="text-sm text-muted-foreground">Netto</span>
-                    <span className="font-mono text-lg">{formatEur(summary?.netto7)}</span>
-                  </div>
-                  <div className="flex justify-between items-end">
-                    <span className="text-sm text-muted-foreground">Steuer</span>
-                    <span className="font-mono text-lg text-primary/80">{formatEur(summary?.vat7)}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Row: Payments, KPIs & SumUp */}
-            <div className="grid grid-cols-2 gap-6 mt-auto">
-              
-              {/* Payment Methods */}
-              <div className="bg-card rounded-xl border border-border p-5 flex flex-col justify-between">
-                <h3 className="text-sm font-medium text-muted-foreground mb-4">Zahlungsstatus</h3>
-                <div className="space-y-3">
-                  {/* SumUp card total */}
-                  {sumupAuth?.connected && (
-                    <div className="flex items-center justify-between bg-blue-500/10 p-3 rounded-lg border border-blue-500/20">
-                      <div className="flex items-center gap-3">
-                        <CreditCard className="w-5 h-5 text-blue-400" />
-                        <div>
-                          <div className="font-medium text-sm">Kartenzahlungen (SumUp)</div>
-                          <div className="text-[11px] text-muted-foreground">{sumupData?.count ?? 0} Transaktionen</div>
-                        </div>
-                      </div>
-                      <span className="font-mono font-semibold text-lg text-blue-400">{formatEur(sumupData?.totalAmount ?? 0)}</span>
-                    </div>
-                  )}
-                  {/* Bar Umsatz = Brutto - SumUp */}
-                  {sumupAuth?.connected && (
-                    <div className="flex items-center justify-between bg-emerald-500/10 p-3 rounded-lg border border-emerald-500/20">
-                      <div className="flex items-center gap-3">
-                        <Banknote className="w-5 h-5 text-emerald-400" />
-                        <div>
-                          <div className="font-medium text-sm">Bar Umsatz</div>
-                          <div className="text-[11px] text-muted-foreground">Brutto + Steuerfrei − Karte</div>
-                        </div>
-                      </div>
-                      <span className="font-mono font-semibold text-lg text-emerald-400">
-                        {formatEur(Math.max(0, (summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0) - (sumupData?.totalAmount ?? 0)))}
-                      </span>
-                    </div>
-                  )}
-                  {/* roc.Kasse cash (as reference) */}
-                  <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
-                    <div className="flex items-center gap-3">
-                      <Banknote className="w-5 h-5 text-muted-foreground" />
-                      <div>
-                        <div className="font-medium text-sm">Barzahlungen (Kasse)</div>
-                        <div className="text-[11px] text-muted-foreground">laut roc.Kasse</div>
-                      </div>
-                    </div>
-                    <span className="font-mono font-semibold text-lg">{formatEur(summary?.cash)}</span>
-                  </div>
-                  <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
-                    <div className="flex items-center gap-3">
-                      <CreditCard className="w-5 h-5 text-amber-500" />
-                      <span className="font-medium">Offene Rechnungen</span>
-                    </div>
-                    <span className="font-mono font-semibold text-lg">{formatEur(summary?.offene)}</span>
-                  </div>
-                  {(summary?.umsatzfrei ?? 0) > 0 && (
-                    <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
-                      <div className="flex items-center gap-3">
-                        <Tag className="w-5 h-5 text-sky-400" />
-                        <span className="font-medium">Steuerfrei</span>
-                      </div>
-                      <span className="font-mono font-semibold text-lg">{formatEur(summary?.umsatzfrei)}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* KPIs */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="bg-card rounded-xl border border-border p-4 flex flex-col items-center justify-center text-center">
-                  <Receipt className="w-5 h-5 text-muted-foreground mb-2" />
-                  <div className="text-2xl font-mono font-bold mb-1">{formatNum(summary?.countOfBill)}</div>
-                  <div className="text-xs text-muted-foreground">Rechnungen</div>
-                </div>
-                <div className="bg-card rounded-xl border border-border p-4 flex flex-col items-center justify-center text-center">
-                  <Users className="w-5 h-5 text-muted-foreground mb-2" />
-                  <div className="text-2xl font-mono font-bold mb-1">{formatNum(summary?.countOfGuests)}</div>
-                  <div className="text-xs text-muted-foreground">Gäste</div>
-                </div>
-                <div className="bg-card rounded-xl border border-border p-4 flex flex-col items-center justify-center text-center">
-                  <Clock className="w-5 h-5 text-muted-foreground mb-2" />
-                  <div className="text-2xl font-mono font-bold mb-1">{formatMinutes(summary?.averageStayMin)}</div>
-                  <div className="text-xs text-muted-foreground">Ø Aufenthalt</div>
-                </div>
-              </div>
-
-            </div>
-
-            {/* SumUp Card */}
+          {/* Tax Breakdown */}
+          <div className="grid grid-cols-2 gap-6">
             <div className="bg-card rounded-xl border border-border p-5">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-medium flex items-center gap-2">
-                  <CreditCard className="w-5 h-5 text-blue-400" />
-                  SumUp Kartenumsätze (heute)
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="font-medium flex items-center gap-2 text-lg">
+                  <Coffee className="w-5 h-5 text-primary" /> 19% Getränke
                 </h3>
+                <div className="text-xs font-mono bg-muted px-2 py-1 rounded text-muted-foreground">Grp. 1</div>
+              </div>
+              <div className="space-y-4">
+                <div className="flex justify-between items-end border-b border-border/50 pb-3">
+                  <span className="text-sm text-muted-foreground">Brutto</span>
+                  <span className="font-mono text-xl font-medium">{formatEur(summary?.brutto19)}</span>
+                </div>
+                <div className="flex justify-between items-end border-b border-border/50 pb-3">
+                  <span className="text-sm text-muted-foreground">Netto</span>
+                  <span className="font-mono text-lg">{formatEur(summary?.netto19)}</span>
+                </div>
+                <div className="flex justify-between items-end">
+                  <span className="text-sm text-muted-foreground">Steuer</span>
+                  <span className="font-mono text-lg text-primary/80">{formatEur(summary?.vat19)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-card rounded-xl border border-border p-5">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="font-medium flex items-center gap-2 text-lg">
+                  <Utensils className="w-5 h-5 text-primary" /> 7% Speisen
+                </h3>
+                <div className="text-xs font-mono bg-muted px-2 py-1 rounded text-muted-foreground">Grp. 2</div>
+              </div>
+              <div className="space-y-4">
+                <div className="flex justify-between items-end border-b border-border/50 pb-3">
+                  <span className="text-sm text-muted-foreground">Brutto</span>
+                  <span className="font-mono text-xl font-medium">{formatEur(summary?.brutto7)}</span>
+                </div>
+                <div className="flex justify-between items-end border-b border-border/50 pb-3">
+                  <span className="text-sm text-muted-foreground">Netto</span>
+                  <span className="font-mono text-lg">{formatEur(summary?.netto7)}</span>
+                </div>
+                <div className="flex justify-between items-end">
+                  <span className="text-sm text-muted-foreground">Steuer</span>
+                  <span className="font-mono text-lg text-primary/80">{formatEur(summary?.vat7)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Payments & KPIs */}
+          <div className="grid grid-cols-2 gap-6 mt-auto">
+            <div className="bg-card rounded-xl border border-border p-5 flex flex-col justify-between">
+              <h3 className="text-sm font-medium text-muted-foreground mb-4">Zahlungsstatus</h3>
+              <div className="space-y-3">
+                {sumupAuth?.connected && (
+                  <div className="flex items-center justify-between bg-blue-500/10 p-3 rounded-lg border border-blue-500/20">
+                    <div className="flex items-center gap-3">
+                      <CreditCard className="w-5 h-5 text-blue-400" />
+                      <div>
+                        <div className="font-medium text-sm">Kartenzahlungen (SumUp)</div>
+                        <div className="text-[11px] text-muted-foreground">{sumupData?.count ?? 0} Transaktionen</div>
+                      </div>
+                    </div>
+                    <span className="font-mono font-semibold text-lg text-blue-400">{formatEur(sumupData?.totalAmount ?? 0)}</span>
+                  </div>
+                )}
+                {sumupAuth?.connected && (
+                  <div className="flex items-center justify-between bg-emerald-500/10 p-3 rounded-lg border border-emerald-500/20">
+                    <div className="flex items-center gap-3">
+                      <Banknote className="w-5 h-5 text-emerald-400" />
+                      <div>
+                        <div className="font-medium text-sm">Bar Umsatz</div>
+                        <div className="text-[11px] text-muted-foreground">Brutto + Steuerfrei − Karte</div>
+                      </div>
+                    </div>
+                    <span className="font-mono font-semibold text-lg text-emerald-400">
+                      {formatEur(Math.max(0, (summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0) - (sumupData?.totalAmount ?? 0)))}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
+                  <div className="flex items-center gap-3">
+                    <Banknote className="w-5 h-5 text-muted-foreground" />
+                    <div>
+                      <div className="font-medium text-sm">Barzahlungen (Kasse)</div>
+                      <div className="text-[11px] text-muted-foreground">laut roc.Kasse</div>
+                    </div>
+                  </div>
+                  <span className="font-mono font-semibold text-lg">{formatEur(summary?.cash)}</span>
+                </div>
+                <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
+                  <div className="flex items-center gap-3">
+                    <CreditCard className="w-5 h-5 text-amber-500" />
+                    <span className="font-medium">Offene Rechnungen</span>
+                  </div>
+                  <span className="font-mono font-semibold text-lg">{formatEur(summary?.offene)}</span>
+                </div>
+                {(summary?.umsatzfrei ?? 0) > 0 && (
+                  <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
+                    <div className="flex items-center gap-3">
+                      <Tag className="w-5 h-5 text-sky-400" />
+                      <span className="font-medium">Steuerfrei</span>
+                    </div>
+                    <span className="font-mono font-semibold text-lg">{formatEur(summary?.umsatzfrei)}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div className="bg-card rounded-xl border border-border p-4 flex flex-col items-center justify-center text-center">
+                <Receipt className="w-5 h-5 text-muted-foreground mb-2" />
+                <div className="text-2xl font-mono font-bold mb-1">{formatNum(summary?.countOfBill)}</div>
+                <div className="text-xs text-muted-foreground">Rechnungen</div>
+              </div>
+              <div className="bg-card rounded-xl border border-border p-4 flex flex-col items-center justify-center text-center">
+                <Users className="w-5 h-5 text-muted-foreground mb-2" />
+                <div className="text-2xl font-mono font-bold mb-1">{formatNum(summary?.countOfGuests)}</div>
+                <div className="text-xs text-muted-foreground">Gäste</div>
+              </div>
+              <div className="bg-card rounded-xl border border-border p-4 flex flex-col items-center justify-center text-center">
+                <Clock className="w-5 h-5 text-muted-foreground mb-2" />
+                <div className="text-2xl font-mono font-bold mb-1">{formatMinutes(summary?.averageStayMin)}</div>
+                <div className="text-xs text-muted-foreground">Ø Aufenthalt</div>
+              </div>
+            </div>
+          </div>
+
+          {/* SumUp Card */}
+          <div className="bg-card rounded-xl border border-border p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-medium flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-blue-400" />
+                SumUp Kartenumsätze (heute)
+              </h3>
+              <div className="flex items-center gap-3">
+                {sumupAuth?.connected && (sumupData?.transactions ?? []).length > 0 && (
+                  <button
+                    onClick={exportSumupCsv}
+                    className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-muted/30 hover:bg-muted/50 border border-border/50 px-2.5 py-1.5 rounded-md transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    CSV
+                  </button>
+                )}
                 {sumupAuth?.connected ? (
                   <div className="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
@@ -384,76 +463,172 @@ export default function Home() {
                   </div>
                 )}
               </div>
+            </div>
 
-              {!sumupAuth?.connected ? (
-                <p className="text-sm text-muted-foreground text-center py-3 italic">
-                  SUMUP_API_KEY nicht konfiguriert.
-                </p>
-              ) : (
-                <div className="space-y-4">
-                  {/* Totals */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="bg-muted/20 rounded-lg border border-border/40 p-4">
-                      <div className="text-xs text-muted-foreground mb-1">Kartenumsatz gesamt</div>
-                      <div className="text-3xl font-mono font-bold text-blue-400">
-                        {formatEur(sumupData?.totalAmount ?? 0)}
-                      </div>
-                    </div>
-                    <div className="bg-muted/20 rounded-lg border border-border/40 p-4">
-                      <div className="text-xs text-muted-foreground mb-1">Transaktionen</div>
-                      <div className="text-3xl font-mono font-bold">
-                        {sumupData?.count ?? 0}
-                      </div>
+            {!sumupAuth?.connected ? (
+              <p className="text-sm text-muted-foreground text-center py-3 italic">
+                SUMUP_API_KEY nicht konfiguriert.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-muted/20 rounded-lg border border-border/40 p-4">
+                    <div className="text-xs text-muted-foreground mb-1">Kartenumsatz gesamt</div>
+                    <div className="text-3xl font-mono font-bold text-blue-400">
+                      {formatEur(sumupData?.totalAmount ?? 0)}
                     </div>
                   </div>
+                  <div className="bg-muted/20 rounded-lg border border-border/40 p-4">
+                    <div className="text-xs text-muted-foreground mb-1">Transaktionen</div>
+                    <div className="text-3xl font-mono font-bold">
+                      {sumupData?.count ?? 0}
+                    </div>
+                  </div>
+                </div>
 
-                  {/* Transaction journal */}
-                  {(sumupData?.transactions ?? []).length > 0 && (
-                    <div className="border border-border/40 rounded-lg overflow-hidden">
-                      <div className="bg-muted/10 px-3 py-2 text-xs font-medium text-muted-foreground border-b border-border/40">
-                        Transaktions-Journal
-                      </div>
-                      <div className="divide-y divide-border/30">
-                        {[...(sumupData?.transactions ?? [])].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()).map((tx) => (
-                          <div key={tx.id} className="flex items-center justify-between px-3 py-2.5 hover:bg-muted/20 transition-colors">
-                            <div className="flex items-center gap-3">
-                              <span className="font-mono text-xs text-muted-foreground w-16">
-                                {formatTime(tx.timestamp)}
-                              </span>
-                              <div className="flex items-center gap-1.5">
-                                <CreditCard className="w-3.5 h-3.5 text-blue-400/70" />
-                                <span className="text-xs text-muted-foreground capitalize">
-                                  {tx.paymentType ?? "Karte"}
-                                </span>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
-                                {tx.status}
-                              </span>
-                              <span className="font-mono font-semibold text-blue-400">
-                                {formatEur(tx.amount)}
+                {(sumupData?.transactions ?? []).length > 0 && (
+                  <div className="border border-border/40 rounded-lg overflow-hidden">
+                    <div className="bg-muted/10 px-3 py-2 text-xs font-medium text-muted-foreground border-b border-border/40">
+                      Transaktions-Journal
+                    </div>
+                    <div className="divide-y divide-border/30">
+                      {[...(sumupData?.transactions ?? [])].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()).map((tx) => (
+                        <div key={tx.id} className="flex items-center justify-between px-3 py-2.5 hover:bg-muted/20 transition-colors">
+                          <div className="flex items-center gap-3">
+                            <span className="font-mono text-xs text-muted-foreground w-16">
+                              {formatTime(tx.timestamp)}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <CreditCard className="w-3.5 h-3.5 text-blue-400/70" />
+                              <span className="text-xs text-muted-foreground capitalize">
+                                {tx.paymentType ?? "Karte"}
                               </span>
                             </div>
                           </div>
-                        ))}
-                      </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
+                              {tx.status}
+                            </span>
+                            <span className="font-mono font-semibold text-blue-400">
+                              {formatEur(tx.amount)}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  )}
-                </div>
-              )}
-            </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Bottom: Live Feed — full width */}
+          {/* Rechnungsjournal */}
+          {rechnungen.length > 0 && (
+            <div className="bg-card border border-border rounded-xl overflow-hidden shadow-lg">
+              <div className="px-5 py-4 border-b border-border bg-muted/10 flex justify-between items-center">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-primary" /> Rechnungsjournal
+                  <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-normal">{rechnungen.length} Rechnungen</span>
+                </h3>
+                <button
+                  onClick={exportRechnungenCsv}
+                  className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-muted/30 hover:bg-muted/50 border border-border/50 px-2.5 py-1.5 rounded-md transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  CSV
+                </button>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border/50 bg-muted/5 text-xs text-muted-foreground">
+                      <th className="text-left px-4 py-2 font-medium w-20">Zeit</th>
+                      <th className="text-left px-4 py-2 font-medium w-20">Eröffnet</th>
+                      <th className="text-left px-4 py-2 font-medium w-28">Tisch</th>
+                      <th className="text-left px-4 py-2 font-medium w-16">Zahlung</th>
+                      <th className="text-right px-4 py-2 font-medium">19% Brutto</th>
+                      <th className="text-right px-4 py-2 font-medium">19% MwSt</th>
+                      <th className="text-right px-4 py-2 font-medium">7% Brutto</th>
+                      <th className="text-right px-4 py-2 font-medium">7% MwSt</th>
+                      {rechnungen.some(r => r.bruttoSteuerFrei !== 0) && (
+                        <th className="text-right px-4 py-2 font-medium">Stfr.</th>
+                      )}
+                      <th className="text-right px-4 py-2 font-medium w-24">Gesamt</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/30">
+                    {rechnungen.map((r) => (
+                      <tr key={`${r.bonNr}-${r.timestamp}`} className="hover:bg-muted/20 transition-colors">
+                        <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(r.timestamp)}</td>
+                        <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(r.openedAt)}</td>
+                        <td className="px-4 py-2">
+                          <span className="bg-muted/50 text-muted-foreground text-xs px-2 py-0.5 rounded">
+                            Tisch {r.tableId}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2">
+                          <span className={`text-xs px-1.5 py-0.5 rounded capitalize ${
+                            r.paymentType === "bar"
+                              ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                              : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                          }`}>
+                            {r.paymentType}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2 text-right font-mono text-xs">{r.brutto19 > 0 ? formatEur(r.brutto19) : "—"}</td>
+                        <td className="px-4 py-2 text-right font-mono text-xs text-primary/70">{r.vat19 > 0 ? formatEur(r.vat19) : "—"}</td>
+                        <td className="px-4 py-2 text-right font-mono text-xs">{r.brutto7 > 0 ? formatEur(r.brutto7) : "—"}</td>
+                        <td className="px-4 py-2 text-right font-mono text-xs text-primary/70">{r.vat7 > 0 ? formatEur(r.vat7) : "—"}</td>
+                        {rechnungen.some(r2 => r2.bruttoSteuerFrei !== 0) && (
+                          <td className="px-4 py-2 text-right font-mono text-xs text-sky-400">{r.bruttoSteuerFrei !== 0 ? formatEur(r.bruttoSteuerFrei) : "—"}</td>
+                        )}
+                        <td className="px-4 py-2 text-right font-mono font-semibold">{formatEur(r.brutto)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 border-border bg-muted/10 font-semibold text-sm">
+                      <td className="px-4 py-2 text-muted-foreground text-xs">Gesamt</td>
+                      <td className="px-4 py-2" />
+                      <td className="px-4 py-2" />
+                      <td className="px-4 py-2" />
+                      <td className="px-4 py-2 text-right font-mono text-xs">{formatEur(rechnungen.reduce((s, r) => s + r.brutto19, 0))}</td>
+                      <td className="px-4 py-2 text-right font-mono text-xs text-primary/70">{formatEur(rechnungen.reduce((s, r) => s + r.vat19, 0))}</td>
+                      <td className="px-4 py-2 text-right font-mono text-xs">{formatEur(rechnungen.reduce((s, r) => s + r.brutto7, 0))}</td>
+                      <td className="px-4 py-2 text-right font-mono text-xs text-primary/70">{formatEur(rechnungen.reduce((s, r) => s + r.vat7, 0))}</td>
+                      {rechnungen.some(r => r.bruttoSteuerFrei !== 0) && (
+                        <td className="px-4 py-2 text-right font-mono text-xs text-sky-400">{formatEur(rechnungen.reduce((s, r) => s + r.bruttoSteuerFrei, 0))}</td>
+                      )}
+                      <td className="px-4 py-2 text-right font-mono text-base">{formatEur(rechnungen.reduce((s, r) => s + r.brutto, 0))}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Live Bon-Feed */}
           <div className="bg-card border border-border rounded-xl overflow-hidden shadow-lg">
             <div className="px-5 py-4 border-b border-border bg-muted/10 flex justify-between items-center">
               <h3 className="font-semibold flex items-center gap-2">
                 <Activity className="w-4 h-4 text-primary" /> Live Bon-Feed
                 <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-normal">{bonpos.length} Pos.</span>
+                {bonpos.some(p => p.storno) && (
+                  <span className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-md font-normal flex items-center gap-1">
+                    <XCircle className="w-3 h-3" />
+                    {bonpos.filter(p => p.storno).length} Storno
+                  </span>
+                )}
               </h3>
-              <div className="flex items-center gap-1">
-                <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground mr-1" />
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={exportBonFeedCsv}
+                  className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-muted/30 hover:bg-muted/50 border border-border/50 px-2.5 py-1.5 rounded-md transition-colors mr-2"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  CSV
+                </button>
+                <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground" />
                 {(["zeit", "tisch", "artikel"] as BonSort[]).map((s) => (
                   <button
                     key={s}
@@ -504,7 +679,14 @@ export default function Home() {
                       });
 
                       const posRow = (pos: typeof bonpos[0], idx: number) => (
-                        <tr key={`${pos.bonId}-${pos.timestamp}-${idx}`} className="hover:bg-muted/20 transition-colors">
+                        <tr
+                          key={`${pos.bonId}-${pos.timestamp}-${idx}`}
+                          className={`transition-colors ${
+                            pos.storno
+                              ? "bg-red-500/5 hover:bg-red-500/10"
+                              : "hover:bg-muted/20"
+                          }`}
+                        >
                           <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(pos.timestamp)}</td>
                           <td className="px-4 py-2 whitespace-nowrap">
                             <span className="bg-muted/50 text-muted-foreground text-xs px-2 py-0.5 rounded">
@@ -512,22 +694,34 @@ export default function Home() {
                             </span>
                           </td>
                           <td className="px-4 py-2 font-medium">
-                            <span className="text-primary mr-1.5">{pos.quantity}×</span>
-                            {pos.itemName}
+                            <div className="flex items-center gap-2">
+                              {pos.storno && (
+                                <XCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                              )}
+                              <span className={`${pos.storno ? "line-through text-red-400/70" : ""}`}>
+                                <span className={`mr-1.5 ${pos.storno ? "text-red-400/70" : "text-primary"}`}>{pos.quantity}×</span>
+                                {pos.itemName}
+                              </span>
+                            </div>
                           </td>
                           <td className="px-4 py-2 text-xs text-muted-foreground">{pos.category}</td>
                           <td className="px-4 py-2 text-right">
-                            <span className="text-[10px] border border-border/60 px-1.5 py-0.5 rounded text-muted-foreground">
+                            <span className={`text-[10px] border px-1.5 py-0.5 rounded ${
+                              pos.storno
+                                ? "border-red-500/30 text-red-400/70"
+                                : "border-border/60 text-muted-foreground"
+                            }`}>
                               {pos.vatGroup === 1 ? "19%" : pos.vatGroup === 2 ? "7%" : "Stfr."}
                             </span>
                           </td>
-                          <td className="px-4 py-2 text-right font-mono font-semibold">{formatEur(pos.brutto)}</td>
+                          <td className={`px-4 py-2 text-right font-mono font-semibold ${pos.storno ? "text-red-400" : ""}`}>
+                            {pos.storno ? `−${formatEur(Math.abs(pos.brutto))}` : formatEur(pos.brutto)}
+                          </td>
                         </tr>
                       );
 
                       if (bonSort !== "tisch" && bonSort !== "artikel") return sorted.map(posRow);
 
-                      // Group by tableId or itemName and render with a subtotal row after each group
                       const groupKey = (pos: typeof bonpos[0]) =>
                         bonSort === "artikel" ? (pos.itemName ?? "") : String(pos.tableId ?? "");
 
@@ -556,10 +750,10 @@ export default function Home() {
                           <td className="px-4 py-1.5 font-medium text-sm">
                             {bonSort === "artikel" && (
                               <span className="text-primary mr-1.5">
-                                {group.rows.reduce((s, p) => s + (p.quantity ?? 1), 0)}×
+                                {group.rows.filter(p => !p.storno).reduce((s, p) => s + (p.quantity ?? 1), 0)}×
                               </span>
                             )}
-                            {bonSort === "artikel" ? group.label : `${group.rows.reduce((s, p) => s + (p.quantity ?? 1), 0)}× Positionen`}
+                            {bonSort === "artikel" ? group.label : `${group.rows.filter(p => !p.storno).reduce((s, p) => s + (p.quantity ?? 1), 0)}× Positionen`}
                           </td>
                           <td className="px-4 py-1.5" />
                           <td className="px-4 py-1.5" />
@@ -576,9 +770,14 @@ export default function Home() {
                       <td className="px-4 py-2" />
                       <td className="px-4 py-2">
                         <span className="text-primary mr-1.5">
-                          {bonpos.reduce((s, p) => s + (p.quantity ?? 1), 0)}×
+                          {bonpos.filter(p => !p.storno).reduce((s, p) => s + (p.quantity ?? 1), 0)}×
                         </span>
                         Positionen
+                        {bonpos.some(p => p.storno) && (
+                          <span className="ml-2 text-xs text-red-400/70">
+                            ({bonpos.filter(p => p.storno).length} Storno)
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-2" />
                       <td className="px-4 py-2" />

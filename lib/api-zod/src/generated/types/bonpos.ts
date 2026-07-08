@@ -14,10 +14,12 @@ export interface Bonpos {
   itemName: string;
   quantity: number;
   price: number;
-  /** 1 = 19%, 2 = 7% */
+  /** 1 = 19%, 2 = 7%, 0 = steuerfrei */
   vatGroup: number;
   brutto: number;
   netto: number;
   ust: number;
   category: string;
+  /** true wenn diese Position storniert wurde */
+  storno: boolean;
 }

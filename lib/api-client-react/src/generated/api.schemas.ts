@@ -54,12 +54,34 @@ export interface Bonpos {
   itemName: string;
   quantity: number;
   price: number;
-  /** 1 = 19%, 2 = 7% */
+  /** 1 = 19%, 2 = 7%, 0 = steuerfrei */
   vatGroup: number;
   brutto: number;
   netto: number;
   ust: number;
   category: string;
+  /** true wenn diese Position storniert wurde */
+  storno: boolean;
+}
+
+export interface Rechnung {
+  bonNr: string;
+  /** ISO Timestamp Abschluss */
+  timestamp: string;
+  tableId: string;
+  /** ISO Timestamp Tisch eröffnet */
+  openedAt: string;
+  /** Zahlungsart (bar, card, etc.) */
+  paymentType: string;
+  /** Gesamtbetrag brutto */
+  brutto: number;
+  brutto19: number;
+  netto19: number;
+  vat19: number;
+  brutto7: number;
+  netto7: number;
+  vat7: number;
+  bruttoSteuerFrei: number;
 }
 
 export interface SumupAuthStatus {

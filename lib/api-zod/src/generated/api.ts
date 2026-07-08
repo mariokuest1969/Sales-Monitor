@@ -53,11 +53,12 @@ export const GetBonposResponseItem = zod.object({
   "itemName": zod.string(),
   "quantity": zod.number(),
   "price": zod.number(),
-  "vatGroup": zod.number().describe('1 = 19%, 2 = 7%'),
+  "vatGroup": zod.number().describe('1 = 19%, 2 = 7%, 0 = steuerfrei'),
   "brutto": zod.number(),
   "netto": zod.number(),
   "ust": zod.number(),
-  "category": zod.string()
+  "category": zod.string(),
+  "storno": zod.boolean().describe('true wenn diese Position storniert wurde')
 })
 export const GetBonposResponse = zod.array(GetBonposResponseItem)
 
@@ -98,6 +99,28 @@ export const GetSumupTransactionsResponse = zod.object({
   "paymentType": zod.string()
 }))
 })
+
+
+/**
+ * Gibt alle abgeschlagenen Rechnungen mit Steueraufschlüsselung zurück
+ * @summary Rechnungsjournal
+ */
+export const GetRechnungenResponseItem = zod.object({
+  "bonNr": zod.string(),
+  "timestamp": zod.string().describe('ISO Timestamp Abschluss'),
+  "tableId": zod.string(),
+  "openedAt": zod.string().describe('ISO Timestamp Tisch eröffnet'),
+  "paymentType": zod.string().describe('Zahlungsart (bar, card, etc.)'),
+  "brutto": zod.number().describe('Gesamtbetrag brutto'),
+  "brutto19": zod.number(),
+  "netto19": zod.number(),
+  "vat19": zod.number(),
+  "brutto7": zod.number(),
+  "netto7": zod.number(),
+  "vat7": zod.number(),
+  "bruttoSteuerFrei": zod.number()
+})
+export const GetRechnungenResponse = zod.array(GetRechnungenResponseItem)
 
 
 /**
