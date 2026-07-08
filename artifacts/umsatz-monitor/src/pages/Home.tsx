@@ -433,58 +433,52 @@ export default function Home() {
                     <span className="font-mono font-semibold text-lg text-blue-400">{formatEur(sumupData?.totalAmount ?? 0)}</span>
                   </div>
                 )}
-                {sumupAuth?.connected && (
-                  <div className="flex items-center justify-between bg-emerald-500/10 p-3 rounded-lg border border-emerald-500/20">
-                    <div className="flex items-center gap-3">
-                      <Banknote className="w-5 h-5 text-emerald-400" />
-                      <div>
-                        <div className="font-medium text-sm">Bar Umsatz</div>
-                        <div className="text-[11px] text-muted-foreground">Gesamtumsatz − Karte</div>
+                <div className="flex items-center justify-between bg-emerald-500/10 p-3 rounded-lg border border-emerald-500/20">
+                  <div className="flex items-center gap-3">
+                    <Banknote className="w-5 h-5 text-emerald-400" />
+                    <div>
+                      <div className="font-medium text-sm">Barzahlungen</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {sumupAuth?.connected ? "Kasse − Karte" : "laut roc.Kasse"}
                       </div>
                     </div>
-                    <span className="font-mono font-semibold text-lg text-emerald-400">
-                      {formatEur(Math.max(0, (summary?.brutto ?? 0) + Math.max(0, summary?.umsatzfrei ?? 0) - (sumupData?.totalAmount ?? 0)))}
-                    </span>
                   </div>
-                )}
-                <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
-                  <div className="flex items-center gap-3">
-                    <Banknote className="w-5 h-5 text-muted-foreground" />
-                    <div>
-                      <div className="font-medium text-sm">Barzahlungen (Kasse)</div>
-                      <div className="text-[11px] text-muted-foreground">laut roc.Kasse</div>
-                    </div>
-                  </div>
-                  <span className="font-mono font-semibold text-lg">{formatEur(summary?.cash)}</span>
+                  <span className="font-mono font-semibold text-lg text-emerald-400">
+                    {formatEur(sumupAuth?.connected
+                      ? Math.max(0, (summary?.cash ?? 0) - (sumupData?.totalAmount ?? 0))
+                      : (summary?.cash ?? 0))}
+                  </span>
                 </div>
-                <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
-                  <div className="flex items-center gap-3">
-                    <CreditCard className="w-5 h-5 text-amber-500" />
-                    <span className="font-medium">Offene Rechnungen</span>
-                  </div>
-                  <span className="font-mono font-semibold text-lg">{formatEur(summary?.offene)}</span>
-                </div>
-                {(summary?.umsatzfrei ?? 0) > 0 && (
-                  <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
-                    <div className="flex items-center gap-3">
-                      <Tag className="w-5 h-5 text-sky-400" />
-                      <span className="font-medium">Steuerfrei</span>
-                    </div>
-                    <span className="font-mono font-semibold text-lg">{formatEur(summary?.umsatzfrei)}</span>
-                  </div>
-                )}
                 {(summary?.umsatzfrei ?? 0) < 0 && (
                   <div className="flex items-center justify-between bg-violet-500/10 p-3 rounded-lg border border-violet-500/20">
                     <div className="flex items-center gap-3">
                       <Tag className="w-5 h-5 text-violet-400" />
                       <div>
                         <div className="font-medium text-sm">Gutscheine eingelöst</div>
-                        <div className="text-[11px] text-muted-foreground">im Gesamtumsatz enthalten</div>
+                        <div className="text-[11px] text-muted-foreground">Zahlungsmittel</div>
                       </div>
                     </div>
-                    <span className="font-mono font-semibold text-lg text-violet-400">{formatEur(summary?.umsatzfrei)}</span>
+                    <span className="font-mono font-semibold text-lg text-violet-400">
+                      {formatEur(Math.abs(summary?.umsatzfrei ?? 0))}
+                    </span>
                   </div>
                 )}
+                {(summary?.umsatzfrei ?? 0) > 0 && (
+                  <div className="flex items-center justify-between bg-sky-500/10 p-3 rounded-lg border border-sky-500/20">
+                    <div className="flex items-center gap-3">
+                      <Tag className="w-5 h-5 text-sky-400" />
+                      <span className="font-medium text-sm">Steuerfrei</span>
+                    </div>
+                    <span className="font-mono font-semibold text-lg text-sky-400">{formatEur(summary?.umsatzfrei)}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
+                  <div className="flex items-center gap-3">
+                    <CreditCard className="w-5 h-5 text-amber-500" />
+                    <span className="font-medium text-sm">Offene Rechnungen</span>
+                  </div>
+                  <span className="font-mono font-semibold text-lg">{formatEur(summary?.offene)}</span>
+                </div>
               </div>
             </div>
 
