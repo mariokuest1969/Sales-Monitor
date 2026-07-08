@@ -25,6 +25,10 @@ export const formatPercent = (pct: number | null | undefined): string => {
 
 export const formatTime = (isoString: string | null | undefined): string => {
   if (!isoString) return '--:--:--';
+  // roc.Kasse schreibt Lokalzeit (MESZ) mit falschem Z-Suffix.
+  // Direkt aus dem ISO-String lesen verhindert Browser-Timezone-Konvertierung.
+  const match = isoString.match(/T(\d{2}:\d{2}:\d{2})/);
+  if (match) return match[1];
   const d = new Date(isoString);
   if (isNaN(d.getTime())) return '--:--:--';
   return d.toLocaleTimeString('de-DE', { 
