@@ -127,6 +127,53 @@ export default function Home() {
     downloadCsv("bon_feed.csv", rows);
   }
 
+  function exportSummaryCsv() {
+    const today = new Date().toLocaleDateString("de-DE");
+    const rows: string[][] = [
+      ["Tagesabschluss", summary?.restaurant ?? "", today],
+      [],
+      ["Position", "Brutto (EUR)", "Netto (EUR)", "MwSt (EUR)"],
+      [
+        "19% Getränke",
+        (summary?.brutto19 ?? 0).toFixed(2).replace(".", ","),
+        (summary?.netto19 ?? 0).toFixed(2).replace(".", ","),
+        (summary?.vat19 ?? 0).toFixed(2).replace(".", ","),
+      ],
+      [
+        "7% Speisen",
+        (summary?.brutto7 ?? 0).toFixed(2).replace(".", ","),
+        (summary?.netto7 ?? 0).toFixed(2).replace(".", ","),
+        (summary?.vat7 ?? 0).toFixed(2).replace(".", ","),
+      ],
+      ...(((summary?.umsatzfrei ?? 0) !== 0)
+        ? [["Steuerfrei", (summary?.umsatzfrei ?? 0).toFixed(2).replace(".", ","), (summary?.umsatzfrei ?? 0).toFixed(2).replace(".", ","), "0,00"]]
+        : []),
+      [
+        "Gesamt",
+        ((summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0)).toFixed(2).replace(".", ","),
+        ((summary?.netto ?? 0) + (summary?.umsatzfrei ?? 0)).toFixed(2).replace(".", ","),
+        (summary?.vat ?? 0).toFixed(2).replace(".", ","),
+      ],
+      [],
+      ["Zahlungsstatus", "Betrag (EUR)"],
+      ...(sumupAuth?.connected
+        ? [
+            ["Kartenzahlungen (SumUp)", (sumupData?.totalAmount ?? 0).toFixed(2).replace(".", ",")],
+            ["Bar Umsatz (berechnet)", Math.max(0, (summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0) - (sumupData?.totalAmount ?? 0)).toFixed(2).replace(".", ",")],
+          ]
+        : []),
+      ["Barzahlungen (laut Kasse)", (summary?.cash ?? 0).toFixed(2).replace(".", ",")],
+      ["Offene Rechnungen", (summary?.offene ?? 0).toFixed(2).replace(".", ",")],
+      [],
+      ["KPIs", "Wert"],
+      ["Rechnungen", String(summary?.countOfBill ?? 0)],
+      ["Gäste (Kasse)", String(summary?.countOfGuests ?? 0)],
+      ["Ø Aufenthalt (min)", (summary?.averageStayMin ?? 0).toFixed(1).replace(".", ",")],
+    ];
+    const dateStr = today.replace(/\./g, "-");
+    downloadCsv(`tagesabschluss_${dateStr}.csv`, rows);
+  }
+
   function exportRechnungenCsv() {
     const rows: string[][] = [["Zeit", "Bon-Nr.", "Tisch", "Eröffnet", "Zahlungsart", "Brutto 19%", "Netto 19%", "MwSt 19%", "Brutto 7%", "Netto 7%", "MwSt 7%", "Steuerfrei", "Gesamt (EUR)"]];
     for (const r of rechnungen) {
@@ -284,9 +331,19 @@ export default function Home() {
           <div className="grid grid-cols-3 gap-6">
             <div className="col-span-3 lg:col-span-1 bg-card rounded-xl border border-border p-6 flex flex-col justify-center shadow-lg relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-bl-full -z-10 blur-2xl"></div>
-              <h3 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
-                <Activity className="w-4 h-4" /> Gesamtumsatz (Brutto)
-              </h3>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                  <Activity className="w-4 h-4" /> Gesamtumsatz (Brutto)
+                </h3>
+                <button
+                  onClick={exportSummaryCsv}
+                  className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-muted/30 hover:bg-muted/50 border border-border/50 px-2.5 py-1.5 rounded-md transition-colors"
+                  title="Tagesabschluss mit Steueraufschlüsselung exportieren"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Tagesabschluss
+                </button>
+              </div>
               <div className="text-5xl font-bold font-mono text-foreground tracking-tight">
                 {formatEur((summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0))}
               </div>
