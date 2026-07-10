@@ -88,6 +88,12 @@ export default function Home() {
 
   const isEmpty = !isSummaryLoading && (!summary || (summary.brutto === 0 && summary.umsatzfrei === 0 && summary.countOfBill === 0));
 
+  const gesamtBrutto = (summary?.brutto ?? 0) + Math.max(0, summary?.umsatzfrei ?? 0);
+  function pctOfGesamt(value: number | undefined): string {
+    if (!gesamtBrutto || !value) return "0%";
+    return `${((value / gesamtBrutto) * 100).toFixed(1).replace(".", ",")}%`;
+  }
+
   // --- CSV export helpers ---
   function exportSumupCsv() {
     const txs = [...(sumupData?.transactions ?? [])].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
@@ -388,7 +394,10 @@ export default function Home() {
                 <h3 className="font-medium flex items-center gap-2 text-lg">
                   <Coffee className="w-5 h-5 text-primary" /> 19% Getränke
                 </h3>
-                <div className="text-xs font-mono bg-muted px-2 py-1 rounded text-muted-foreground">Grp. 1</div>
+                <div className="flex items-center gap-2">
+                  <div className="text-xs font-mono bg-primary/15 text-primary px-2 py-1 rounded font-semibold">{pctOfGesamt(summary?.brutto19)}</div>
+                  <div className="text-xs font-mono bg-muted px-2 py-1 rounded text-muted-foreground">Grp. 1</div>
+                </div>
               </div>
               <div className="space-y-4">
                 <div className="flex justify-between items-end border-b border-border/50 pb-3">
@@ -411,7 +420,10 @@ export default function Home() {
                 <h3 className="font-medium flex items-center gap-2 text-lg">
                   <Utensils className="w-5 h-5 text-primary" /> 7% Speisen
                 </h3>
-                <div className="text-xs font-mono bg-muted px-2 py-1 rounded text-muted-foreground">Grp. 2</div>
+                <div className="flex items-center gap-2">
+                  <div className="text-xs font-mono bg-primary/15 text-primary px-2 py-1 rounded font-semibold">{pctOfGesamt(summary?.brutto7)}</div>
+                  <div className="text-xs font-mono bg-muted px-2 py-1 rounded text-muted-foreground">Grp. 2</div>
+                </div>
               </div>
               <div className="space-y-4">
                 <div className="flex justify-between items-end border-b border-border/50 pb-3">
@@ -481,7 +493,10 @@ export default function Home() {
                   <div className="flex items-center justify-between bg-sky-500/10 p-3 rounded-lg border border-sky-500/20">
                     <div className="flex items-center gap-3">
                       <Tag className="w-5 h-5 text-sky-400" />
-                      <span className="font-medium text-sm">Steuerfrei</span>
+                      <div>
+                        <span className="font-medium text-sm">Steuerfrei</span>
+                        <div className="text-[11px] text-muted-foreground">{pctOfGesamt(summary?.umsatzfrei)} vom Gesamtumsatz</div>
+                      </div>
                     </div>
                     <span className="font-mono font-semibold text-lg text-sky-400">{formatEur(summary?.umsatzfrei)}</span>
                   </div>
