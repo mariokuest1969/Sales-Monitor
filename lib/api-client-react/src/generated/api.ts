@@ -19,6 +19,7 @@ import type {
   Bonpos,
   GetSumupLogin200,
   HealthStatus,
+  OffeneRechnung,
   Rechnung,
   SumupAuthStatus,
   SumupSummary,
@@ -584,6 +585,84 @@ export function useGetRechnungen<TData = Awaited<ReturnType<typeof getRechnungen
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetRechnungenQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetOffeneRechnungenUrl = () => {
+
+
+
+
+  return `/api/umsatz/offene-rechnungen`
+}
+
+/**
+ * Gibt eine Liste aktuell offener (unbezahlter) Tische zurück
+ * @summary Offene Rechnungen
+ */
+export const getOffeneRechnungen = async ( options?: RequestInit): Promise<OffeneRechnung[]> => {
+
+  return customFetch<OffeneRechnung[]>(getGetOffeneRechnungenUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOffeneRechnungenQueryKey = () => {
+    return [
+    `/api/umsatz/offene-rechnungen`
+    ] as const;
+    }
+
+
+export const getGetOffeneRechnungenQueryOptions = <TData = Awaited<ReturnType<typeof getOffeneRechnungen>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOffeneRechnungen>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOffeneRechnungenQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOffeneRechnungen>>> = ({ signal }) => getOffeneRechnungen({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOffeneRechnungen>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOffeneRechnungenQueryResult = NonNullable<Awaited<ReturnType<typeof getOffeneRechnungen>>>
+export type GetOffeneRechnungenQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Offene Rechnungen
+ */
+
+export function useGetOffeneRechnungen<TData = Awaited<ReturnType<typeof getOffeneRechnungen>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOffeneRechnungen>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOffeneRechnungenQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -84,6 +84,16 @@ export interface Rechnung {
   bruttoSteuerFrei: number;
 }
 
+export interface OffeneRechnung {
+  tableId: string;
+  /** ISO Timestamp Tisch eröffnet */
+  openedAt: string;
+  /** Aktueller offener Betrag brutto */
+  brutto: number;
+  /** Anzahl Positionen auf dem Tisch */
+  itemCount: number;
+}
+
 export interface SumupAuthStatus {
   connected: boolean;
   /** @nullable */

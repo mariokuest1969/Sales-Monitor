@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey } from "@workspace/api-client-react";
+import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, useGetOffeneRechnungen, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
 import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, ArrowUpDown, Download, BookOpen, XCircle } from "lucide-react";
 
@@ -80,6 +80,10 @@ export default function Home() {
 
   const { data: rechnungen = [] } = useGetRechnungen({
     query: { refetchInterval: 30000, queryKey: getGetRechnungenQueryKey() }
+  });
+
+  const { data: offeneRechnungen = [] } = useGetOffeneRechnungen({
+    query: { refetchInterval: 10000, queryKey: getGetOffeneRechnungenQueryKey() }
   });
 
   const isEmpty = !isSummaryLoading && (!summary || (summary.brutto === 0 && summary.umsatzfrei === 0 && summary.countOfBill === 0));
@@ -175,6 +179,16 @@ export default function Home() {
     ];
     const dateStr = today.replace(/\./g, "-");
     downloadCsv(`tagesabschluss_${dateStr}.csv`, rows);
+  }
+
+  function exportOffeneRechnungenCsv() {
+    const rows: string[][] = [["Tisch", "Eröffnet", "Positionen", "Offener Betrag (EUR)"]];
+    for (const o of offeneRechnungen) {
+      rows.push([o.tableId, formatTime(o.openedAt), String(o.itemCount), o.brutto.toFixed(2).replace(".", ",")]);
+    }
+    const total = offeneRechnungen.reduce((s, o) => s + o.brutto, 0);
+    rows.push(["", "", "Gesamt", total.toFixed(2).replace(".", ",")]);
+    downloadCsv("offene_rechnungen.csv", rows);
   }
 
   function exportRechnungenCsv() {
@@ -587,6 +601,46 @@ export default function Home() {
               </div>
             )}
           </div>
+
+          {/* Offene Rechnungen */}
+          {offeneRechnungen.length > 0 && (
+            <div className="bg-card border border-amber-500/30 rounded-xl overflow-hidden shadow-lg">
+              <div className="px-5 py-4 border-b border-border bg-amber-500/5 flex justify-between items-center">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-amber-500" /> Offene Rechnungen
+                  <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-normal">{offeneRechnungen.length} Tische</span>
+                </h3>
+                <div className="flex items-center gap-3">
+                  <span className="font-mono font-semibold text-amber-400">
+                    {formatEur(offeneRechnungen.reduce((s, o) => s + o.brutto, 0))}
+                  </span>
+                  <button
+                    onClick={exportOffeneRechnungenCsv}
+                    className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-muted/30 hover:bg-muted/50 border border-border/50 px-2.5 py-1.5 rounded-md transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    CSV
+                  </button>
+                </div>
+              </div>
+              <div className="divide-y divide-border/30">
+                {offeneRechnungen.map((o) => (
+                  <div key={o.tableId} className="flex items-center justify-between px-5 py-3 hover:bg-muted/10 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <span className="font-mono text-sm font-medium w-24">Tisch {o.tableId}</span>
+                      <span className="text-xs text-muted-foreground">
+                        seit {formatTime(o.openedAt)}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {o.itemCount} {o.itemCount === 1 ? "Position" : "Positionen"}
+                      </span>
+                    </div>
+                    <span className="font-mono font-semibold text-lg text-amber-400">{formatEur(o.brutto)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Rechnungsjournal */}
           {rechnungen.length > 0 && (

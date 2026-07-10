@@ -124,6 +124,19 @@ export const GetRechnungenResponse = zod.array(GetRechnungenResponseItem)
 
 
 /**
+ * Gibt eine Liste aktuell offener (unbezahlter) Tische zurück
+ * @summary Offene Rechnungen
+ */
+export const GetOffeneRechnungenResponseItem = zod.object({
+  "tableId": zod.string(),
+  "openedAt": zod.string().describe('ISO Timestamp Tisch eröffnet'),
+  "brutto": zod.number().describe('Aktueller offener Betrag brutto'),
+  "itemCount": zod.number().describe('Anzahl Positionen auf dem Tisch')
+})
+export const GetOffeneRechnungenResponse = zod.array(GetOffeneRechnungenResponseItem)
+
+
+/**
  * Gibt den Status der Datei zurück (zuletzt geändert, Anzahl Zeilen)
  * @summary Live-Status
  */

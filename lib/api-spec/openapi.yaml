@@ -116,6 +116,22 @@ paths:
                 items:
                   $ref: "#/components/schemas/Rechnung"
 
+  /umsatz/offene-rechnungen:
+    get:
+      operationId: getOffeneRechnungen
+      tags: [umsatz]
+      summary: Offene Rechnungen
+      description: Gibt eine Liste aktuell offener (unbezahlter) Tische zurück
+      responses:
+        "200":
+          description: Liste offener Rechnungen
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OffeneRechnung"
+
   /umsatz/status:
     get:
       operationId: getUmsatzStatus
@@ -304,6 +320,26 @@ components:
           type: number
         bruttoSteuerFrei:
           type: number
+
+    OffeneRechnung:
+      type: object
+      required:
+        - tableId
+        - openedAt
+        - brutto
+        - itemCount
+      properties:
+        tableId:
+          type: string
+        openedAt:
+          type: string
+          description: ISO Timestamp Tisch eröffnet
+        brutto:
+          type: number
+          description: Aktueller offener Betrag brutto
+        itemCount:
+          type: integer
+          description: Anzahl Positionen auf dem Tisch
 
     SumupAuthStatus:
       type: object

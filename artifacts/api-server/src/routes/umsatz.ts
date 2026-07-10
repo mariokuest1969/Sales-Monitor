@@ -1,5 +1,11 @@
 import { Router } from "express";
-import { parseUmsatzSummary, parseBonpos, getUmsatzStatus, parseRechnungen } from "../lib/journalParser";
+import {
+  parseUmsatzSummary,
+  parseBonpos,
+  getUmsatzStatus,
+  parseRechnungen,
+  parseOffeneRechnungen,
+} from "../lib/journalParser";
 
 const router = Router();
 
@@ -29,6 +35,16 @@ router.get("/umsatz/rechnungen", (req, res) => {
     res.json(rechnungen);
   } catch (err) {
     req.log.error({ err }, "Error parsing rechnungen");
+    res.status(500).json({ error: "Failed to parse journal file" });
+  }
+});
+
+router.get("/umsatz/offene-rechnungen", (req, res) => {
+  try {
+    const offene = parseOffeneRechnungen();
+    res.json(offene);
+  } catch (err) {
+    req.log.error({ err }, "Error parsing offene rechnungen");
     res.status(500).json({ error: "Failed to parse journal file" });
   }
 });

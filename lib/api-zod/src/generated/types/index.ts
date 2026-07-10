@@ -9,6 +9,7 @@
 export * from './bonpos';
 export * from './getSumupLogin200';
 export * from './healthStatus';
+export * from './offeneRechnung';
 export * from './rechnung';
 export * from './sumupAuthStatus';
 export * from './sumupSummary';

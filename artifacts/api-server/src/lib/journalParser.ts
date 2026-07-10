@@ -53,6 +53,13 @@ export interface Rechnung {
   bruttoSteuerFrei: number;
 }
 
+export interface OffeneRechnung {
+  tableId: string;
+  openedAt: string;
+  brutto: number;
+  itemCount: number;
+}
+
 export interface UmsatzStatus {
   fileFound: boolean;
   lastModified: string | null;
@@ -257,6 +264,68 @@ export function parseBonpos(limit = 50): Bonpos[] {
         storno: b.storno,
       };
     });
+
+  return result;
+}
+
+export function parseOffeneRechnungen(): OffeneRechnung[] {
+  const lines = readLines();
+
+  const ustMap = new Map<string, { brutto: number }>();
+  const tableItems = new Map<string, Array<{ timestamp: string; itemId: string; price: number }>>();
+  const tableOpenedAt = new Map<string, string>();
+  const paidTables = new Set<string>();
+
+  for (const line of lines) {
+    const parts = line.split("\t");
+    const type = parts[2]?.trim();
+
+    if (type === "Table") {
+      const event = parts[3]?.trim();
+      const tableId = parts[4]?.trim() ?? "";
+      const timestamp = parseDanaToFakeISO(parts[1]?.trim() ?? "");
+      if (!tableId) continue;
+      if ((event === "Neuer Tisch" || event === "Alter Tisch") && !tableOpenedAt.has(tableId)) {
+        tableOpenedAt.set(tableId, timestamp);
+      }
+    } else if (type === "Payment") {
+      const tableId = parts[5]?.trim() ?? "";
+      if (tableId) paidTables.add(tableId);
+    } else if (type === "Bonpos_USt") {
+      const itemId = parts[7]?.trim() ?? "";
+      const brutto = parseGermanNumber(parts[9]?.trim() ?? "0");
+      if (itemId) ustMap.set(itemId, { brutto });
+    } else if (type === "Bonpos") {
+      const timestamp = parts[4]?.trim() ?? "";
+      const tableId = parts[6]?.trim() ?? "";
+      const itemId = parts[7]?.trim() ?? "";
+      const price = parseGermanNumber(parts[23]?.trim() ?? "0");
+      if (!tableId) continue;
+      const existing = tableItems.get(tableId) ?? [];
+      existing.push({ timestamp, itemId, price });
+      tableItems.set(tableId, existing);
+      if (!tableOpenedAt.has(tableId)) tableOpenedAt.set(tableId, timestamp);
+    }
+  }
+
+  const result: OffeneRechnung[] = [];
+
+  for (const [tableId, items] of tableItems.entries()) {
+    if (paidTables.has(tableId)) continue;
+    if (items.length === 0) continue;
+
+    const brutto = items.reduce((sum, item) => sum + (ustMap.get(item.itemId)?.brutto ?? item.price), 0);
+    if (brutto <= 0) continue;
+
+    result.push({
+      tableId,
+      openedAt: tableOpenedAt.get(tableId) ?? items[0]!.timestamp,
+      brutto,
+      itemCount: items.length,
+    });
+  }
+
+  result.sort((a, b) => a.openedAt.localeCompare(b.openedAt));
 
   return result;
 }
