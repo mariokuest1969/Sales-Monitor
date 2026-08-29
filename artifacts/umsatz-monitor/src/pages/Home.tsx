@@ -3,7 +3,7 @@ import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthS
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
 import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, ArrowUpDown, Download, BookOpen, XCircle } from "lucide-react";
 
-type BonSort = "zeit" | "tisch" | "artikel";
+type BonSort = "zeit" | "tisch" | "artikel" | "mwst";
 
 function downloadCsv(filename: string, rows: string[][]): void {
   const bom = "\uFEFF";
@@ -13,12 +13,17 @@ function downloadCsv(filename: string, rows: string[][]): void {
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 1000);
 }
 
 export default function Home() {
   const [bonSort, setBonSort] = useState<BonSort>("zeit");
+  const [bulkExporting, setBulkExporting] = useState(false);
   const [reserviert, setReserviert] = useState<number>(() => parseInt(localStorage.getItem("guests_reserviert") ?? "0", 10));
   const [walkIn, setWalkIn] = useState<number>(() => parseInt(localStorage.getItem("guests_walkin") ?? "0", 10));
   const guestCount = reserviert + walkIn;
@@ -94,6 +99,36 @@ export default function Home() {
     return `${((value / gesamtBrutto) * 100).toFixed(1).replace(".", ",")}%`;
   }
 
+  function vatLabel(vatGroup: number | null | undefined): string {
+    return vatGroup === 1 ? "19%" : vatGroup === 2 ? "7%" : "Stfr.";
+  }
+
+  function vatSortOrder(vatGroup: number | null | undefined): number {
+    return vatGroup === 1 ? 0 : vatGroup === 2 ? 1 : 2;
+  }
+
+  function sortBonpos(items: typeof bonpos, sort: BonSort): typeof bonpos {
+    return [...items].sort((a, b) => {
+      if (sort === "tisch") {
+        const tA = String(a.tableId ?? "").padStart(10, "0");
+        const tB = String(b.tableId ?? "").padStart(10, "0");
+        if (tA !== tB) return tA.localeCompare(tB);
+        const vatDifference = vatSortOrder(a.vatGroup) - vatSortOrder(b.vatGroup);
+        return vatDifference || new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+      }
+      if (sort === "mwst") {
+        const vatDifference = vatSortOrder(a.vatGroup) - vatSortOrder(b.vatGroup);
+        return vatDifference || new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+      }
+      if (sort === "artikel") {
+        const nA = (a.itemName ?? "").toLowerCase();
+        const nB = (b.itemName ?? "").toLowerCase();
+        return nA === nB ? new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime() : nA.localeCompare(nB, "de");
+      }
+      return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+    });
+  }
+
   // --- CSV export helpers ---
   function exportSumupCsv() {
     const txs = [...(sumupData?.transactions ?? [])].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
@@ -106,19 +141,7 @@ export default function Home() {
   }
 
   function exportBonFeedCsv() {
-    const sorted = [...bonpos].sort((a, b) => {
-      if (bonSort === "tisch") {
-        const tA = String(a.tableId ?? "").padStart(10, "0");
-        const tB = String(b.tableId ?? "").padStart(10, "0");
-        return tA === tB ? new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime() : tA.localeCompare(tB);
-      }
-      if (bonSort === "artikel") {
-        const nA = (a.itemName ?? "").toLowerCase();
-        const nB = (b.itemName ?? "").toLowerCase();
-        return nA === nB ? new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime() : nA.localeCompare(nB, "de");
-      }
-      return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
-    });
+    const sorted = sortBonpos(bonpos, bonSort);
     const rows: string[][] = [["Zeit", "Tisch", "Artikel", "Kategorie", "MwSt", "Menge", "Betrag (EUR)", "Storno"]];
     for (const p of sorted) {
       rows.push([
@@ -126,7 +149,7 @@ export default function Home() {
         String(p.tableId),
         p.itemName,
         p.category,
-        p.vatGroup === 1 ? "19%" : p.vatGroup === 2 ? "7%" : "Stfr.",
+        vatLabel(p.vatGroup),
         String(p.quantity),
         Math.abs(p.brutto).toFixed(2).replace(".", ","),
         p.storno ? "Storno" : "",
@@ -221,22 +244,44 @@ export default function Home() {
     downloadCsv("rechnungsjournal.csv", rows);
   }
 
+  function exportAllCsv() {
+    if (bulkExporting) return;
+    setBulkExporting(true);
+
+    if (summary) exportSummaryCsv();
+    if (bonpos.length > 0) exportBonFeedCsv();
+    if (rechnungen.length > 0) exportRechnungenCsv();
+    if (offeneRechnungen.length > 0) exportOffeneRechnungenCsv();
+    if (sumupAuth?.connected && (sumupData?.transactions ?? []).length > 0) exportSumupCsv();
+
+    setTimeout(() => setBulkExporting(false), 1200);
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground p-6 font-sans flex flex-col">
       {/* Header */}
-      <header className="flex items-center justify-between border-b border-border/60 pb-5 mb-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60 pb-5 mb-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-3">
             roc.Kasse <span className="text-muted-foreground font-normal text-xl">|</span>
             <span className="text-primary">{summary?.restaurant || "Umsatz Monitor"}</span>
           </h1>
         </div>
-        <div className="flex items-center gap-8">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/20 px-3 py-1.5 rounded-md border border-border/50">
             <FileText className="w-4 h-4" />
             <span className="font-mono">{status?.filePath || 'rocJournalTemp.txt'}</span>
             <span className="text-xs opacity-70 ml-2">({formatTime(status?.lastModified)})</span>
           </div>
+          <button
+            onClick={exportAllCsv}
+            disabled={bulkExporting}
+            className="flex items-center gap-2 text-sm font-medium text-primary-foreground bg-primary hover:bg-primary/90 disabled:opacity-60 disabled:cursor-wait px-3 py-1.5 rounded-md transition-colors"
+            title="Alle aktuell verfügbaren CSV-Dateien herunterladen"
+          >
+            <Download className="w-4 h-4" />
+            {bulkExporting ? "Exportiere…" : "Alle CSV"}
+          </button>
           <a
             href="https://bonpos-api--mikekuest1.replit.app/"
             target="_blank"
@@ -764,13 +809,13 @@ export default function Home() {
                   CSV
                 </button>
                 <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground" />
-                {(["zeit", "tisch", "artikel"] as BonSort[]).map((s) => (
+                 {(["zeit", "tisch", "artikel", "mwst"] as BonSort[]).map((s) => (
                   <button
                     key={s}
                     onClick={() => setBonSort(s)}
                     className={`px-3 py-1 rounded text-xs font-medium transition-colors ${bonSort === s ? "bg-primary text-primary-foreground" : "bg-muted/40 text-muted-foreground hover:bg-muted"}`}
                   >
-                    {s === "zeit" ? "Zeit" : s === "tisch" ? "Tisch" : "Artikel"}
+                     {s === "zeit" ? "Zeit" : s === "tisch" ? "Tisch" : s === "artikel" ? "Artikel" : "MwSt"}
                   </button>
                 ))}
               </div>
@@ -795,23 +840,7 @@ export default function Home() {
                   </thead>
                   <tbody className="divide-y divide-border/30">
                     {(() => {
-                      const sorted = [...bonpos].sort((a, b) => {
-                        if (bonSort === "tisch") {
-                          const tA = String(a.tableId ?? "").padStart(10, "0");
-                          const tB = String(b.tableId ?? "").padStart(10, "0");
-                          return tA === tB
-                            ? new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-                            : tA.localeCompare(tB);
-                        }
-                        if (bonSort === "artikel") {
-                          const nA = (a.itemName ?? "").toLowerCase();
-                          const nB = (b.itemName ?? "").toLowerCase();
-                          return nA === nB
-                            ? new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-                            : nA.localeCompare(nB, "de");
-                        }
-                        return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
-                      });
+                       const sorted = sortBonpos(bonpos, bonSort);
 
                       const posRow = (pos: typeof bonpos[0], idx: number) => (
                         <tr
@@ -846,7 +875,7 @@ export default function Home() {
                                 ? "border-red-500/30 text-red-400/70"
                                 : "border-border/60 text-muted-foreground"
                             }`}>
-                              {pos.vatGroup === 1 ? "19%" : pos.vatGroup === 2 ? "7%" : "Stfr."}
+                               {vatLabel(pos.vatGroup)}
                             </span>
                           </td>
                           <td className={`px-4 py-2 text-right font-mono font-semibold ${pos.storno ? "text-red-400" : ""}`}>
@@ -871,32 +900,62 @@ export default function Home() {
                         }
                       }
 
-                      return groups.flatMap((group, gi) => [
-                        ...group.rows.map((pos, idx) => posRow(pos, gi * 1000 + idx)),
-                        <tr key={`subtotal-${gi}`} className="bg-muted/20 border-t border-border/60">
-                          <td className="px-4 py-1.5 text-xs text-muted-foreground">Summe</td>
-                          <td className="px-4 py-1.5 whitespace-nowrap">
-                            {bonSort === "tisch" ? (
-                              <span className="bg-primary/10 text-primary text-xs px-2 py-0.5 rounded font-medium">
-                                Tisch {group.label}
-                              </span>
-                            ) : null}
-                          </td>
-                          <td className="px-4 py-1.5 font-medium text-sm">
-                            {bonSort === "artikel" && (
-                              <span className="text-primary mr-1.5">
-                                {group.rows.filter(p => !p.storno).reduce((s, p) => s + (p.quantity ?? 1), 0)}×
-                              </span>
-                            )}
-                            {bonSort === "artikel" ? group.label : `${group.rows.filter(p => !p.storno).reduce((s, p) => s + (p.quantity ?? 1), 0)}× Positionen`}
-                          </td>
-                          <td className="px-4 py-1.5" />
-                          <td className="px-4 py-1.5" />
-                          <td className="px-4 py-1.5 text-right font-mono font-semibold text-primary">
-                            {formatEur(group.rows.reduce((s, p) => s + (p.brutto ?? 0), 0))}
-                          </td>
-                        </tr>,
-                      ]);
+                       if (bonSort === "artikel") {
+                         return groups.flatMap((group, gi) => [
+                           ...group.rows.map((pos, idx) => posRow(pos, gi * 1000 + idx)),
+                           <tr key={`subtotal-${gi}`} className="bg-muted/20 border-t border-border/60">
+                             <td className="px-4 py-1.5 text-xs text-muted-foreground">Summe</td>
+                             <td className="px-4 py-1.5" />
+                             <td className="px-4 py-1.5 font-medium text-sm">
+                               <span className="text-primary mr-1.5">
+                                 {group.rows.filter(p => !p.storno).reduce((s, p) => s + (p.quantity ?? 1), 0)}×
+                               </span>
+                               {group.label}
+                             </td>
+                             <td className="px-4 py-1.5" />
+                             <td className="px-4 py-1.5" />
+                             <td className="px-4 py-1.5 text-right font-mono font-semibold text-primary">
+                               {formatEur(group.rows.reduce((s, p) => s + (p.brutto ?? 0), 0))}
+                             </td>
+                           </tr>,
+                         ]);
+                       }
+
+                       return groups.flatMap((tableGroup, gi) => {
+                         const vatGroups: { label: string; vatGroup: number | null | undefined; rows: typeof bonpos }[] = [];
+                         for (const pos of tableGroup.rows) {
+                           const last = vatGroups[vatGroups.length - 1];
+                           if (last && vatSortOrder(last.vatGroup) === vatSortOrder(pos.vatGroup)) {
+                             last.rows.push(pos);
+                           } else {
+                             vatGroups.push({ label: vatLabel(pos.vatGroup), vatGroup: pos.vatGroup, rows: [pos] });
+                           }
+                         }
+
+                         return vatGroups.flatMap((vatGroup, vgi) => [
+                           ...vatGroup.rows.map((pos, idx) => posRow(pos, gi * 100000 + vgi * 1000 + idx)),
+                           <tr key={`subtotal-${gi}-${vgi}`} className="bg-muted/20 border-t border-border/60">
+                             <td className="px-4 py-1.5 text-xs text-muted-foreground">Zwischensumme</td>
+                             <td className="px-4 py-1.5 whitespace-nowrap">
+                               <span className="bg-primary/10 text-primary text-xs px-2 py-0.5 rounded font-medium">
+                                 Tisch {tableGroup.label}
+                               </span>
+                             </td>
+                             <td className="px-4 py-1.5 font-medium text-sm">
+                               {vatGroup.rows.filter(p => !p.storno).reduce((s, p) => s + (p.quantity ?? 1), 0)}× Positionen
+                             </td>
+                             <td className="px-4 py-1.5" />
+                             <td className="px-4 py-1.5 text-right">
+                               <span className="text-[10px] border border-primary/30 text-primary px-1.5 py-0.5 rounded">
+                                 {vatGroup.label}
+                               </span>
+                             </td>
+                             <td className="px-4 py-1.5 text-right font-mono font-semibold text-primary">
+                               {formatEur(vatGroup.rows.reduce((s, p) => s + (p.brutto ?? 0), 0))}
+                             </td>
+                           </tr>,
+                         ]);
+                       });
                     })()}
                   </tbody>
                   <tfoot>
