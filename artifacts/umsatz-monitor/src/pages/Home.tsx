@@ -5,10 +5,17 @@ import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, 
 
 type BonSort = "zeit" | "tisch" | "artikel" | "mwst";
 
-function downloadCsv(filename: string, rows: string[][]): void {
+type CsvFile = {
+  filename: string;
+  content: string;
+};
+
+function csvContent(rows: string[][]): string {
   const bom = "\uFEFF";
-  const content = bom + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
-  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+  return bom + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+}
+
+function triggerDownload(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -19,6 +26,104 @@ function downloadCsv(filename: string, rows: string[][]): void {
     a.remove();
     URL.revokeObjectURL(url);
   }, 1000);
+}
+
+function downloadCsv(filename: string, rows: string[][]): void {
+  triggerDownload(filename, new Blob([csvContent(rows)], { type: "text/csv;charset=utf-8;" }));
+}
+
+function concatBytes(parts: Uint8Array[]): Uint8Array {
+  const result = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.length;
+  }
+  return result;
+}
+
+function crc32(data: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function createZipBlob(files: CsvFile[], modifiedAt: Date): Blob {
+  const encoder = new TextEncoder();
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  const dosTime = modifiedAt.getHours() << 11 | modifiedAt.getMinutes() << 5 | Math.floor(modifiedAt.getSeconds() / 2);
+  const dosDate = (modifiedAt.getFullYear() - 1980) << 9 | (modifiedAt.getMonth() + 1) << 5 | modifiedAt.getDate();
+  let localOffset = 0;
+
+  for (const file of files) {
+    const filename = encoder.encode(file.filename);
+    const data = encoder.encode(file.content);
+    const checksum = crc32(data);
+
+    const localHeader = new Uint8Array(30);
+    const localView = new DataView(localHeader.buffer);
+    localView.setUint32(0, 0x04034b50, true);
+    localView.setUint16(4, 20, true);
+    localView.setUint16(6, 0x0800, true);
+    localView.setUint16(8, 0, true);
+    localView.setUint16(10, dosTime, true);
+    localView.setUint16(12, dosDate, true);
+    localView.setUint32(14, checksum, true);
+    localView.setUint32(18, data.length, true);
+    localView.setUint32(22, data.length, true);
+    localView.setUint16(26, filename.length, true);
+    localView.setUint16(28, 0, true);
+    localParts.push(localHeader, filename, data);
+
+    const centralHeader = new Uint8Array(46);
+    const centralView = new DataView(centralHeader.buffer);
+    centralView.setUint32(0, 0x02014b50, true);
+    centralView.setUint16(4, 20, true);
+    centralView.setUint16(6, 20, true);
+    centralView.setUint16(8, 0x0800, true);
+    centralView.setUint16(10, 0, true);
+    centralView.setUint16(12, dosTime, true);
+    centralView.setUint16(14, dosDate, true);
+    centralView.setUint32(16, checksum, true);
+    centralView.setUint32(20, data.length, true);
+    centralView.setUint32(24, data.length, true);
+    centralView.setUint16(28, filename.length, true);
+    centralView.setUint16(30, 0, true);
+    centralView.setUint16(32, 0, true);
+    centralView.setUint16(34, 0, true);
+    centralView.setUint16(36, 0, true);
+    centralView.setUint32(38, 0, true);
+    centralView.setUint32(42, localOffset, true);
+    centralParts.push(centralHeader, filename);
+
+    localOffset += localHeader.length + filename.length + data.length;
+  }
+
+  const localDirectory = concatBytes(localParts);
+  const centralDirectory = concatBytes(centralParts);
+  const endRecord = new Uint8Array(22);
+  const endView = new DataView(endRecord.buffer);
+  endView.setUint32(0, 0x06054b50, true);
+  endView.setUint16(8, files.length, true);
+  endView.setUint16(10, files.length, true);
+  endView.setUint32(12, centralDirectory.length, true);
+  endView.setUint32(16, localDirectory.length, true);
+
+  const zipBytes = concatBytes([localDirectory, centralDirectory, endRecord]);
+  const zipBuffer = new ArrayBuffer(zipBytes.byteLength);
+  new Uint8Array(zipBuffer).set(zipBytes);
+  return new Blob([zipBuffer], { type: "application/zip" });
+}
+
+function formatArchiveTimestamp(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`;
 }
 
 export default function Home() {
@@ -130,17 +235,21 @@ export default function Home() {
   }
 
   // --- CSV export helpers ---
-  function exportSumupCsv() {
+  function getSumupCsvRows(): string[][] {
     const txs = [...(sumupData?.transactions ?? [])].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     const rows: string[][] = [["Zeit", "Zahlungsart", "Status", "Betrag (EUR)"]];
     for (const tx of txs) {
       rows.push([formatTime(tx.timestamp), tx.paymentType ?? "Karte", tx.status, tx.amount.toFixed(2).replace(".", ",")]);
     }
     rows.push(["", "", "Gesamt", (sumupData?.totalAmount ?? 0).toFixed(2).replace(".", ",")]);
-    downloadCsv("sumup_transaktionen.csv", rows);
+    return rows;
   }
 
-  function exportBonFeedCsv() {
+  function exportSumupCsv() {
+    downloadCsv("sumup_transaktionen.csv", getSumupCsvRows());
+  }
+
+  function getBonFeedCsvRows(): string[][] {
     const sorted = sortBonpos(bonpos, bonSort);
     const rows: string[][] = [["Zeit", "Tisch", "Artikel", "Kategorie", "MwSt", "Menge", "Betrag (EUR)", "Storno"]];
     for (const p of sorted) {
@@ -157,10 +266,14 @@ export default function Home() {
     }
     const total = bonpos.reduce((s, p) => s + (p.brutto ?? 0), 0);
     rows.push(["", "", "", "", "", "", total.toFixed(2).replace(".", ","), ""]);
-    downloadCsv("bon_feed.csv", rows);
+    return rows;
   }
 
-  function exportSummaryCsv() {
+  function exportBonFeedCsv() {
+    downloadCsv("bon_feed.csv", getBonFeedCsvRows());
+  }
+
+  function getSummaryCsvRows(): string[][] {
     const today = new Date().toLocaleDateString("de-DE");
     const rows: string[][] = [
       ["Tagesabschluss", summary?.restaurant ?? "", today],
@@ -206,21 +319,29 @@ export default function Home() {
       ["Gäste (Kasse)", String(summary?.countOfGuests ?? 0)],
       ["Ø Aufenthalt (min)", (summary?.averageStayMin ?? 0).toFixed(1).replace(".", ",")],
     ];
-    const dateStr = today.replace(/\./g, "-");
-    downloadCsv(`tagesabschluss_${dateStr}.csv`, rows);
+    return rows;
   }
 
-  function exportOffeneRechnungenCsv() {
+  function exportSummaryCsv() {
+    const dateStr = new Date().toLocaleDateString("de-DE").replace(/\./g, "-");
+    downloadCsv(`tagesabschluss_${dateStr}.csv`, getSummaryCsvRows());
+  }
+
+  function getOffeneRechnungenCsvRows(): string[][] {
     const rows: string[][] = [["Tisch", "Eröffnet", "Positionen", "Offener Betrag (EUR)"]];
     for (const o of offeneRechnungen) {
       rows.push([o.tableId, formatTime(o.openedAt), String(o.itemCount), o.brutto.toFixed(2).replace(".", ",")]);
     }
     const total = offeneRechnungen.reduce((s, o) => s + o.brutto, 0);
     rows.push(["", "", "Gesamt", total.toFixed(2).replace(".", ",")]);
-    downloadCsv("offene_rechnungen.csv", rows);
+    return rows;
   }
 
-  function exportRechnungenCsv() {
+  function exportOffeneRechnungenCsv() {
+    downloadCsv("offene_rechnungen.csv", getOffeneRechnungenCsvRows());
+  }
+
+  function getRechnungenCsvRows(): string[][] {
     const rows: string[][] = [["Zeit", "Bon-Nr.", "Tisch", "Eröffnet", "Zahlungsart", "Brutto 19%", "Netto 19%", "MwSt 19%", "Brutto 7%", "Netto 7%", "MwSt 7%", "Steuerfrei", "Gesamt (EUR)"]];
     for (const r of rechnungen) {
       rows.push([
@@ -241,18 +362,39 @@ export default function Home() {
     }
     const totalBrutto = rechnungen.reduce((s, r) => s + r.brutto, 0);
     rows.push(["", "", "", "", "Gesamt", "", "", "", "", "", "", "", totalBrutto.toFixed(2).replace(".", ",")]);
-    downloadCsv("rechnungsjournal.csv", rows);
+    return rows;
+  }
+
+  function exportRechnungenCsv() {
+    downloadCsv("rechnungsjournal.csv", getRechnungenCsvRows());
   }
 
   function exportAllCsv() {
     if (bulkExporting) return;
     setBulkExporting(true);
 
-    if (summary) exportSummaryCsv();
-    if (bonpos.length > 0) exportBonFeedCsv();
-    if (rechnungen.length > 0) exportRechnungenCsv();
-    if (offeneRechnungen.length > 0) exportOffeneRechnungenCsv();
-    if (sumupAuth?.connected && (sumupData?.transactions ?? []).length > 0) exportSumupCsv();
+    const files: CsvFile[] = [];
+    if (summary) {
+      const dateStr = new Date().toLocaleDateString("de-DE").replace(/\./g, "-");
+      files.push({ filename: `tagesabschluss_${dateStr}.csv`, content: csvContent(getSummaryCsvRows()) });
+    }
+    if (bonpos.length > 0) {
+      files.push({ filename: "bon_feed.csv", content: csvContent(getBonFeedCsvRows()) });
+    }
+    if (rechnungen.length > 0) {
+      files.push({ filename: "rechnungsjournal.csv", content: csvContent(getRechnungenCsvRows()) });
+    }
+    if (offeneRechnungen.length > 0) {
+      files.push({ filename: "offene_rechnungen.csv", content: csvContent(getOffeneRechnungenCsvRows()) });
+    }
+    if (sumupAuth?.connected && (sumupData?.transactions ?? []).length > 0) {
+      files.push({ filename: "sumup_transaktionen.csv", content: csvContent(getSumupCsvRows()) });
+    }
+
+    if (files.length > 0) {
+      const now = new Date();
+      triggerDownload(`umsatz_monitor_${formatArchiveTimestamp(now)}.zip`, createZipBlob(files, now));
+    }
 
     setTimeout(() => setBulkExporting(false), 1200);
   }
@@ -277,10 +419,10 @@ export default function Home() {
             onClick={exportAllCsv}
             disabled={bulkExporting}
             className="flex items-center gap-2 text-sm font-medium text-primary-foreground bg-primary hover:bg-primary/90 disabled:opacity-60 disabled:cursor-wait px-3 py-1.5 rounded-md transition-colors"
-            title="Alle aktuell verfügbaren CSV-Dateien herunterladen"
+            title="Alle aktuell verfügbaren CSV-Dateien als ZIP herunterladen"
           >
             <Download className="w-4 h-4" />
-            {bulkExporting ? "Exportiere…" : "Alle CSV"}
+            {bulkExporting ? "Erstelle ZIP…" : "Alle CSV als ZIP"}
           </button>
           <a
             href="https://bonpos-api--mikekuest1.replit.app/"
