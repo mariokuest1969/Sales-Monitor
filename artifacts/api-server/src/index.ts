@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { startDropboxSync } from "./lib/dropboxSync";
+import { startDailyArchiveScheduler } from "./lib/dailyArchive";
 
 const rawPort = process.env["PORT"];
 
@@ -17,6 +18,7 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 startDropboxSync();
+startDailyArchiveScheduler();
 
 app.listen(port, (err) => {
   if (err) {

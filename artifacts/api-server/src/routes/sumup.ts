@@ -33,7 +33,7 @@ router.get("/auth/sumup/status", async (req, res) => {
 });
 
 // ── Transactions ─────────────────────────────────────────────────────────────
-interface SumupTx {
+export interface SumupTx {
   id: string;
   transaction_code: string;
   amount: number;
@@ -43,7 +43,7 @@ interface SumupTx {
   payment_type: string;
 }
 
-async function fetchAllTodayTransactions(): Promise<SumupTx[]> {
+export async function fetchAllTodayTransactions(): Promise<SumupTx[]> {
   if (!API_KEY) return [];
 
   const today = new Date();

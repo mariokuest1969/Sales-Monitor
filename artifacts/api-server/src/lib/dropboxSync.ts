@@ -20,8 +20,8 @@ export function getDropboxSourcePath(): string | null {
   return DROPBOX_PATH ?? null;
 }
 
-async function syncFromDropbox(): Promise<void> {
-  if (!DROPBOX_PATH) return;
+export async function syncDropboxJournalOnce(): Promise<boolean> {
+  if (!DROPBOX_PATH) return false;
 
   try {
     // Step 1: get a temporary download link via the metadata API (api.dropboxapi.com)
@@ -35,7 +35,7 @@ async function syncFromDropbox(): Promise<void> {
     if (!linkRes.ok) {
       const errText = await linkRes.text();
       logger.warn({ status: linkRes.status, errText }, "Dropbox get_temporary_link failed");
-      return;
+      return false;
     }
 
     const linkJson = await linkRes.json() as { link: string; metadata: { server_modified: string } };
@@ -45,7 +45,7 @@ async function syncFromDropbox(): Promise<void> {
     const contentRes = await fetch(link);
     if (!contentRes.ok) {
       logger.warn({ status: contentRes.status }, "Dropbox temporary link fetch failed");
-      return;
+      return false;
     }
 
     const content = await contentRes.text();
@@ -54,8 +54,10 @@ async function syncFromDropbox(): Promise<void> {
       { dropboxPath: DROPBOX_PATH, modified: linkJson.metadata.server_modified },
       "Dropbox journal synced"
     );
+    return true;
   } catch (err) {
     logger.warn({ err }, "Dropbox sync error");
+    return false;
   }
 }
 
@@ -68,10 +70,10 @@ export function startDropboxSync(): void {
   logger.info({ dropboxPath: DROPBOX_PATH }, "Starting Dropbox journal sync");
 
   // Initial sync immediately
-  syncFromDropbox().catch((err) => logger.error({ err }, "Initial Dropbox sync failed"));
+  syncDropboxJournalOnce().catch((err) => logger.error({ err }, "Initial Dropbox sync failed"));
 
   // Then sync every 10 s
   setInterval(() => {
-    syncFromDropbox().catch((err) => logger.warn({ err }, "Periodic Dropbox sync failed"));
+    syncDropboxJournalOnce().catch((err) => logger.warn({ err }, "Periodic Dropbox sync failed"));
   }, SYNC_INTERVAL_MS);
 }
