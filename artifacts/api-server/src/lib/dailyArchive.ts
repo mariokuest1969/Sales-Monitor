@@ -241,23 +241,26 @@ export async function runDailyArchiveUpload(now = new Date()): Promise<string> {
 }
 
 export function startDailyArchiveScheduler(): void {
-  let lastAttemptDate = "";
+  let lastSuccessfulDate = "";
   let running = false;
 
   const checkSchedule = async () => {
     const now = new Date();
     const parts = berlinParts(now);
     const date = `${parts["year"]}-${parts["month"]}-${parts["day"]}`;
-    if (parts["hour"] !== "23" || parts["minute"] !== "59" || running || lastAttemptDate === date) {
+    if (parts["hour"] !== "23" || parts["minute"] !== "59" || running || lastSuccessfulDate === date) {
       return;
     }
 
     running = true;
-    lastAttemptDate = date;
     try {
       await runDailyArchiveUpload(now);
+      lastSuccessfulDate = date;
     } catch (err) {
-      logger.error({ err }, "Daily Umsatz archive upload failed");
+      logger.error(
+        { err, scheduledDate: date, time: "23:59", timeZone: "Europe/Berlin" },
+        "Daily Umsatz archive upload failed",
+      );
     } finally {
       running = false;
     }
