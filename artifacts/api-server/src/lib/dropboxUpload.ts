@@ -1,5 +1,6 @@
 import https from "https";
 import { ReplitConnectors } from "@replit/connectors-sdk";
+import { getDropboxAccessToken } from "./dropboxCredentials";
 
 function uploadViaHttps(link: string, body: Buffer): Promise<{ status: number; text: string }> {
   return new Promise((resolve, reject) => {
@@ -29,6 +30,28 @@ function uploadViaHttps(link: string, body: Buffer): Promise<{ status: number; t
 }
 
 export async function uploadBufferToDropbox(destinationPath: string, content: Buffer): Promise<void> {
+  const accessToken = await getDropboxAccessToken();
+  if (accessToken) {
+    const response = await fetch("https://content.dropboxapi.com/2/files/upload", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/octet-stream",
+        "Dropbox-API-Arg": JSON.stringify({
+          path: destinationPath,
+          mode: "overwrite",
+          autorename: false,
+          mute: true,
+        }),
+      },
+      body: content,
+    });
+    if (!response.ok) {
+      throw new Error(`Dropbox direct upload failed (${response.status}): ${await response.text()}`);
+    }
+    return;
+  }
+
   const connectors = new ReplitConnectors();
   const linkRes = await connectors.proxy("dropbox", "/2/files/get_temporary_upload_link", {
     method: "POST",

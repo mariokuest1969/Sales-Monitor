@@ -6,6 +6,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { logger } from "./logger";
+import { getDropboxAccessToken } from "./dropboxCredentials";
 
 const DROPBOX_PATH = process.env["DROPBOX_JOURNAL_PATH"];
 const SYNC_INTERVAL_MS = 10_000;
@@ -26,11 +27,20 @@ export async function syncDropboxJournalOnce(): Promise<boolean> {
   try {
     // Step 1: get a temporary download link via the metadata API (api.dropboxapi.com)
     // Never cache the client — tokens expire
-    const connectors = new ReplitConnectors();
-    const linkRes = await connectors.proxy("dropbox", "/2/files/get_temporary_link", {
-      method: "POST",
-      body: { path: DROPBOX_PATH },
-    });
+    const accessToken = await getDropboxAccessToken();
+    const linkRes = accessToken
+      ? await fetch("https://api.dropboxapi.com/2/files/get_temporary_link", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ path: DROPBOX_PATH }),
+        })
+      : await new ReplitConnectors().proxy("dropbox", "/2/files/get_temporary_link", {
+          method: "POST",
+          body: { path: DROPBOX_PATH },
+        });
 
     if (!linkRes.ok) {
       const errText = await linkRes.text();

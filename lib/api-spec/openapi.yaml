@@ -100,6 +100,58 @@ paths:
               schema:
                 $ref: "#/components/schemas/SumupSummary"
 
+  /admin/sumup-api-key:
+    put:
+      operationId: updateSumupApiKey
+      tags: [umsatz]
+      summary: SumUp API-Key erneuern
+      description: Prüft das Admin-Passwort und den neuen Key bei SumUp, bevor dieser verschlüsselt gespeichert wird
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SumupApiKeyUpdate"
+      responses:
+        "200":
+          description: API-Key erfolgreich geprüft und gespeichert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SumupApiKeyUpdateResult"
+        "400":
+          description: Ungültige Eingabe oder SumUp-Key
+        "401":
+          description: Falsches Admin-Passwort
+        "429":
+          description: Zu viele fehlgeschlagene Versuche
+
+  /admin/dropbox-token:
+    put:
+      operationId: updateDropboxToken
+      tags: [umsatz]
+      summary: Dropbox-Token erneuern
+      description: Prüft das Admin-Passwort und den neuen Token bei Dropbox, bevor dieser verschlüsselt gespeichert wird
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DropboxTokenUpdate"
+      responses:
+        "200":
+          description: Dropbox-Token erfolgreich geprüft und gespeichert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DropboxTokenUpdateResult"
+        "400":
+          description: Ungültige Eingabe oder Dropbox-Token
+        "401":
+          description: Falsches Admin-Passwort
+        "429":
+          description: Zu viele fehlgeschlagene Versuche
+
   /umsatz/rechnungen:
     get:
       operationId: getRechnungen
@@ -384,6 +436,62 @@ components:
                 type: string
               paymentType:
                 type: string
+
+    SumupApiKeyUpdate:
+      type: object
+      required: [adminPassword, apiKey]
+      properties:
+        adminPassword:
+          type: string
+          minLength: 1
+          maxLength: 256
+        apiKey:
+          type: string
+          minLength: 20
+          maxLength: 1000
+
+    SumupApiKeyUpdateResult:
+      type: object
+      required: [success, connected, merchantName, merchantCode, updatedAt]
+      properties:
+        success:
+          type: boolean
+        connected:
+          type: boolean
+        merchantName:
+          type: string
+        merchantCode:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+
+    DropboxTokenUpdate:
+      type: object
+      required: [adminPassword, token]
+      properties:
+        adminPassword:
+          type: string
+          minLength: 1
+          maxLength: 256
+        token:
+          type: string
+          minLength: 20
+          maxLength: 2000
+
+    DropboxTokenUpdateResult:
+      type: object
+      required: [success, connected, displayName, updatedAt]
+      properties:
+        success:
+          type: boolean
+        connected:
+          type: boolean
+        displayName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
 
     UmsatzStatus:
       type: object

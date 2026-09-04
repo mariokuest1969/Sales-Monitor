@@ -1,36 +1,7 @@
 import { Router } from "express";
 import fs from "fs";
-import https from "https";
-import { ReplitConnectors } from "@replit/connectors-sdk";
 import { logger } from "../lib/logger";
-
-function uploadViaHttps(link: string, body: string): Promise<{ status: number; text: string }> {
-  return new Promise((resolve, reject) => {
-    const url = new URL(link);
-    const bodyBuffer = Buffer.from(body, "utf8");
-    const req = https.request(
-      {
-        hostname: url.hostname,
-        path: `${url.pathname}${url.search}`,
-        method: "POST",
-        headers: {
-          "Content-Type": "application/octet-stream",
-          "Content-Length": bodyBuffer.length,
-        },
-      },
-      (res) => {
-        const chunks: Buffer[] = [];
-        res.on("data", (chunk) => chunks.push(chunk));
-        res.on("end", () => {
-          resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString("utf8") });
-        });
-      }
-    );
-    req.on("error", reject);
-    req.write(bodyBuffer);
-    req.end();
-  });
-}
+import { uploadBufferToDropbox } from "../lib/dropboxUpload";
 
 const router = Router();
 
@@ -64,31 +35,8 @@ function ensureHeader() {
 
 async function syncToDropbox(csvContent: string): Promise<void> {
   try {
-    const connectors = new ReplitConnectors();
-
-    const linkRes = await connectors.proxy("dropbox", "/2/files/get_temporary_upload_link", {
-      method: "POST",
-      body: {
-        commit_info: { path: DROPBOX_DEST, mode: "overwrite", autorename: false, mute: true },
-        duration: 3600.0,
-      },
-    });
-
-    if (!linkRes.ok) {
-      const errText = await linkRes.text();
-      logger.warn({ status: linkRes.status, errText }, "Dropbox get_temporary_upload_link failed");
-      return;
-    }
-
-    const { link } = await linkRes.json() as { link: string };
-
-    const uploadRes = await uploadViaHttps(link, csvContent);
-
-    if (uploadRes.status < 200 || uploadRes.status >= 300) {
-      logger.warn({ status: uploadRes.status, errText: uploadRes.text }, "Dropbox temporary upload failed");
-    } else {
-      logger.info({ dest: DROPBOX_DEST }, "Guests CSV uploaded to Dropbox");
-    }
+    await uploadBufferToDropbox(DROPBOX_DEST, Buffer.from(csvContent, "utf8"));
+    logger.info({ dest: DROPBOX_DEST }, "Guests CSV uploaded to Dropbox");
   } catch (err) {
     logger.warn({ err }, "Dropbox guests sync error");
   }

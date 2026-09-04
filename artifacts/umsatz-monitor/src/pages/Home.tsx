@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, useGetOffeneRechnungen, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
+import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, useGetOffeneRechnungen, useUpdateSumupApiKey, useUpdateDropboxToken, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
-import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, ArrowUpDown, Download, BookOpen, XCircle } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, ArrowUpDown, Download, BookOpen, XCircle, KeyRound, Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
 
 type BonSort = "zeit" | "tisch" | "artikel" | "mwst";
 
@@ -127,8 +130,21 @@ function formatArchiveTimestamp(date: Date): string {
 }
 
 export default function Home() {
+  const queryClient = useQueryClient();
   const [bonSort, setBonSort] = useState<BonSort>("zeit");
   const [bulkExporting, setBulkExporting] = useState(false);
+  const [apiKeyDialogOpen, setApiKeyDialogOpen] = useState(false);
+  const [adminPassword, setAdminPassword] = useState("");
+  const [newApiKey, setNewApiKey] = useState("");
+  const [showSecrets, setShowSecrets] = useState(false);
+  const [apiKeyError, setApiKeyError] = useState("");
+  const [apiKeySuccess, setApiKeySuccess] = useState("");
+  const [dropboxDialogOpen, setDropboxDialogOpen] = useState(false);
+  const [dropboxAdminPassword, setDropboxAdminPassword] = useState("");
+  const [dropboxToken, setDropboxToken] = useState("");
+  const [showDropboxSecrets, setShowDropboxSecrets] = useState(false);
+  const [dropboxError, setDropboxError] = useState("");
+  const [dropboxSuccess, setDropboxSuccess] = useState("");
   const [reserviert, setReserviert] = useState<number>(() => parseInt(localStorage.getItem("guests_reserviert") ?? "0", 10));
   const [walkIn, setWalkIn] = useState<number>(() => parseInt(localStorage.getItem("guests_walkin") ?? "0", 10));
   const guestCount = reserviert + walkIn;
@@ -187,6 +203,72 @@ export default function Home() {
       enabled: sumupAuth?.connected === true,
     }
   });
+
+  const updateSumupApiKey = useUpdateSumupApiKey();
+  const updateDropboxToken = useUpdateDropboxToken();
+
+  function resetApiKeyDialog() {
+    setAdminPassword("");
+    setNewApiKey("");
+    setShowSecrets(false);
+    setApiKeyError("");
+    setApiKeySuccess("");
+    updateSumupApiKey.reset();
+  }
+
+  function submitSumupApiKey(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setApiKeyError("");
+    setApiKeySuccess("");
+    updateSumupApiKey.mutate(
+      { data: { adminPassword, apiKey: newApiKey.trim() } },
+      {
+        onSuccess: async (result) => {
+          setAdminPassword("");
+          setNewApiKey("");
+          setApiKeySuccess(`Verbunden mit ${result.merchantName || "SumUp"}.`);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: getGetSumupAuthStatusQueryKey() }),
+            queryClient.invalidateQueries({ queryKey: getGetSumupTransactionsQueryKey() }),
+          ]);
+        },
+        onError: (error) => {
+          const message = (error as { data?: { error?: string } }).data?.error;
+          setApiKeyError(message ?? "Der API-Key konnte nicht erneuert werden.");
+        },
+      },
+    );
+  }
+
+  function resetDropboxDialog() {
+    setDropboxAdminPassword("");
+    setDropboxToken("");
+    setShowDropboxSecrets(false);
+    setDropboxError("");
+    setDropboxSuccess("");
+    updateDropboxToken.reset();
+  }
+
+  function submitDropboxToken(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setDropboxError("");
+    setDropboxSuccess("");
+    updateDropboxToken.mutate(
+      { data: { adminPassword: dropboxAdminPassword, token: dropboxToken.trim() } },
+      {
+        onSuccess: async (result) => {
+          setDropboxAdminPassword("");
+          setDropboxToken("");
+          setDropboxSuccess(`Verbunden mit ${result.displayName || "Dropbox"}.`);
+          await queryClient.invalidateQueries({ queryKey: getGetUmsatzStatusQueryKey() });
+        },
+        onError: (error) => {
+          const message = (error as { data?: { error?: string } }).data?.error;
+          setDropboxError(message ?? "Der Dropbox-Token konnte nicht erneuert werden.");
+        },
+      },
+    );
+  }
 
   const { data: rechnungen = [] } = useGetRechnungen({
     query: { refetchInterval: 30000, queryKey: getGetRechnungenQueryKey() }
@@ -415,6 +497,106 @@ export default function Home() {
             <span className="font-mono">{status?.filePath || 'rocJournalTemp.txt'}</span>
             <span className="text-xs opacity-70 ml-2">({formatTime(status?.lastModified)})</span>
           </div>
+          <Dialog
+            open={dropboxDialogOpen}
+            onOpenChange={(open) => {
+              setDropboxDialogOpen(open);
+              if (!open) resetDropboxDialog();
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setDropboxDialogOpen(true)}
+              className="flex items-center gap-2 text-sm font-medium text-foreground/80 hover:text-foreground bg-muted/20 hover:bg-muted/40 border border-border/50 px-3 py-1.5 rounded-md transition-colors"
+            >
+              <KeyRound className="w-4 h-4" />
+              Dropbox-Token
+            </button>
+            <DialogContent className="border-border bg-card sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <KeyRound className="h-5 w-5 text-blue-400" />
+                  Dropbox-Token erneuern
+                </DialogTitle>
+                <DialogDescription>
+                  Der Token wird bei Dropbox geprüft und muss Schreibzugriff auf den Journal-Ordner besitzen.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={submitDropboxToken} className="space-y-4">
+                <div className="space-y-2">
+                  <label htmlFor="dropbox-admin-password" className="text-sm font-medium">Admin-Passwort</label>
+                  <div className="relative">
+                    <Input
+                      id="dropbox-admin-password"
+                      type={showDropboxSecrets ? "text" : "password"}
+                      autoComplete="current-password"
+                      value={dropboxAdminPassword}
+                      onChange={(event) => setDropboxAdminPassword(event.target.value)}
+                      disabled={updateDropboxToken.isPending}
+                      required
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowDropboxSecrets((visible) => !visible)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
+                      aria-label={showDropboxSecrets ? "Eingaben verbergen" : "Eingaben anzeigen"}
+                    >
+                      {showDropboxSecrets ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor="dropbox-token" className="text-sm font-medium">Neuer Dropbox-Token</label>
+                  <Input
+                    id="dropbox-token"
+                    type={showDropboxSecrets ? "text" : "password"}
+                    autoComplete="off"
+                    value={dropboxToken}
+                    onChange={(event) => setDropboxToken(event.target.value)}
+                    disabled={updateDropboxToken.isPending}
+                    minLength={20}
+                    required
+                    placeholder="sl.…"
+                    className="font-mono"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Der vorhandene Token wird aus Sicherheitsgründen nicht angezeigt.
+                  </p>
+                </div>
+                {dropboxError && (
+                  <div role="alert" className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+                    {dropboxError}
+                  </div>
+                )}
+                {dropboxSuccess && (
+                  <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    {dropboxSuccess}
+                  </div>
+                )}
+                <DialogFooter>
+                  <button
+                    type="button"
+                    onClick={() => setDropboxDialogOpen(false)}
+                    className="rounded-md border border-border bg-muted/30 px-4 py-2 text-sm font-medium hover:bg-muted/50"
+                  >
+                    {dropboxSuccess ? "Schließen" : "Abbrechen"}
+                  </button>
+                  {!dropboxSuccess && (
+                    <button
+                      type="submit"
+                      disabled={updateDropboxToken.isPending || !dropboxAdminPassword || dropboxToken.trim().length < 20}
+                      className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-400 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {updateDropboxToken.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                      {updateDropboxToken.isPending ? "Prüfe…" : "Prüfen und speichern"}
+                    </button>
+                  )}
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
           <button
             onClick={exportAllCsv}
             disabled={bulkExporting}
@@ -725,6 +907,114 @@ export default function Home() {
                 SumUp Kartenumsätze (heute)
               </h3>
               <div className="flex items-center gap-3">
+                <Dialog
+                  open={apiKeyDialogOpen}
+                  onOpenChange={(open) => {
+                    setApiKeyDialogOpen(open);
+                    if (!open) resetApiKeyDialog();
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setApiKeyDialogOpen(true)}
+                    className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-muted/30 hover:bg-muted/50 border border-border/50 px-2.5 py-1.5 rounded-md transition-colors"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    API-Key erneuern
+                  </button>
+                  <DialogContent className="border-border bg-card sm:max-w-md">
+                    <DialogHeader>
+                      <DialogTitle className="flex items-center gap-2">
+                        <KeyRound className="h-5 w-5 text-amber-500" />
+                        SumUp API-Key erneuern
+                      </DialogTitle>
+                      <DialogDescription>
+                        Der neue Key wird zuerst bei SumUp geprüft und anschließend verschlüsselt gespeichert.
+                      </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={submitSumupApiKey} className="space-y-4">
+                      <div className="space-y-2">
+                        <label htmlFor="admin-password" className="text-sm font-medium">
+                          Admin-Passwort
+                        </label>
+                        <div className="relative">
+                          <Input
+                            id="admin-password"
+                            type={showSecrets ? "text" : "password"}
+                            autoComplete="current-password"
+                            value={adminPassword}
+                            onChange={(event) => setAdminPassword(event.target.value)}
+                            disabled={updateSumupApiKey.isPending}
+                            required
+                            className="pr-10"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowSecrets((visible) => !visible)}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
+                            aria-label={showSecrets ? "Eingaben verbergen" : "Eingaben anzeigen"}
+                          >
+                            {showSecrets ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label htmlFor="sumup-api-key" className="text-sm font-medium">
+                          Neuer SumUp API-Key
+                        </label>
+                        <Input
+                          id="sumup-api-key"
+                          type={showSecrets ? "text" : "password"}
+                          autoComplete="off"
+                          value={newApiKey}
+                          onChange={(event) => setNewApiKey(event.target.value)}
+                          disabled={updateSumupApiKey.isPending}
+                          minLength={20}
+                          required
+                          placeholder="sup_sk_…"
+                          className="font-mono"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Der vorhandene Key wird aus Sicherheitsgründen nicht angezeigt.
+                        </p>
+                      </div>
+
+                      {apiKeyError && (
+                        <div role="alert" className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+                          {apiKeyError}
+                        </div>
+                      )}
+                      {apiKeySuccess && (
+                        <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          {apiKeySuccess}
+                        </div>
+                      )}
+
+                      <DialogFooter>
+                        <button
+                          type="button"
+                          onClick={() => setApiKeyDialogOpen(false)}
+                          className="rounded-md border border-border bg-muted/30 px-4 py-2 text-sm font-medium hover:bg-muted/50"
+                        >
+                          {apiKeySuccess ? "Schließen" : "Abbrechen"}
+                        </button>
+                        {!apiKeySuccess && (
+                          <button
+                            type="submit"
+                            disabled={updateSumupApiKey.isPending || !adminPassword || newApiKey.trim().length < 20}
+                            className="inline-flex items-center justify-center gap-2 rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-black hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {updateSumupApiKey.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                            {updateSumupApiKey.isPending ? "Prüfe…" : "Prüfen und speichern"}
+                          </button>
+                        )}
+                      </DialogFooter>
+                    </form>
+                  </DialogContent>
+                </Dialog>
                 {sumupAuth?.connected && (sumupData?.transactions ?? []).length > 0 && (
                   <button
                     onClick={exportSumupCsv}

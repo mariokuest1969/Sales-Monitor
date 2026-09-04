@@ -121,6 +121,47 @@ export interface SumupSummary {
   transactions: SumupSummaryTransactionsItem[];
 }
 
+export interface SumupApiKeyUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 256
+     */
+  adminPassword: string;
+  /**
+     * @minLength 20
+     * @maxLength 1000
+     */
+  apiKey: string;
+}
+
+export interface SumupApiKeyUpdateResult {
+  success: boolean;
+  connected: boolean;
+  merchantName: string;
+  merchantCode: string;
+  updatedAt: string;
+}
+
+export interface DropboxTokenUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 256
+     */
+  adminPassword: string;
+  /**
+     * @minLength 20
+     * @maxLength 2000
+     */
+  token: string;
+}
+
+export interface DropboxTokenUpdateResult {
+  success: boolean;
+  connected: boolean;
+  displayName: string;
+  updatedAt: string;
+}
+
 export interface UmsatzStatus {
   fileFound: boolean;
   /**

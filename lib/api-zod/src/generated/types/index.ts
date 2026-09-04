@@ -7,10 +7,14 @@
  */
 
 export * from './bonpos';
+export * from './dropboxTokenUpdate';
+export * from './dropboxTokenUpdateResult';
 export * from './getSumupLogin200';
 export * from './healthStatus';
 export * from './offeneRechnung';
 export * from './rechnung';
+export * from './sumupApiKeyUpdate';
+export * from './sumupApiKeyUpdateResult';
 export * from './sumupAuthStatus';
 export * from './sumupSummary';
 export * from './sumupSummaryTransactionsItem';

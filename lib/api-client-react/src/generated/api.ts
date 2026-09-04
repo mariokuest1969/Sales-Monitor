@@ -6,21 +6,29 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
   Bonpos,
+  DropboxTokenUpdate,
+  DropboxTokenUpdateResult,
   GetSumupLogin200,
   HealthStatus,
   OffeneRechnung,
   Rechnung,
+  SumupApiKeyUpdate,
+  SumupApiKeyUpdateResult,
   SumupAuthStatus,
   SumupSummary,
   UmsatzStatus,
@@ -28,7 +36,7 @@ import type {
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
-import type { ErrorType } from '../custom-fetch';
+import type { ErrorType , BodyType } from '../custom-fetch';
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -518,6 +526,148 @@ export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSum
 
 
 
+
+export const getUpdateSumupApiKeyUrl = () => {
+
+
+
+
+  return `/api/admin/sumup-api-key`
+}
+
+/**
+ * Prüft das Admin-Passwort und den neuen Key bei SumUp, bevor dieser verschlüsselt gespeichert wird
+ * @summary SumUp API-Key erneuern
+ */
+export const updateSumupApiKey = async (sumupApiKeyUpdate: SumupApiKeyUpdate, options?: RequestInit): Promise<SumupApiKeyUpdateResult> => {
+
+  return customFetch<SumupApiKeyUpdateResult>(getUpdateSumupApiKeyUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(sumupApiKeyUpdate)
+  }
+);}
+
+
+
+
+export const getUpdateSumupApiKeyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSumupApiKey>>, TError,{data: BodyType<SumupApiKeyUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSumupApiKey>>, TError,{data: BodyType<SumupApiKeyUpdate>}, TContext> => {
+
+const mutationKey = ['updateSumupApiKey'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSumupApiKey>>, {data: BodyType<SumupApiKeyUpdate>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateSumupApiKey(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSumupApiKeyMutationResult = NonNullable<Awaited<ReturnType<typeof updateSumupApiKey>>>
+    export type UpdateSumupApiKeyMutationBody = BodyType<SumupApiKeyUpdate>
+    export type UpdateSumupApiKeyMutationError = ErrorType<void>
+
+    /**
+ * @summary SumUp API-Key erneuern
+ */
+export const useUpdateSumupApiKey = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSumupApiKey>>, TError,{data: BodyType<SumupApiKeyUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateSumupApiKey>>,
+        TError,
+        {data: BodyType<SumupApiKeyUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateSumupApiKeyMutationOptions(options));
+    }
+
+export const getUpdateDropboxTokenUrl = () => {
+
+
+
+
+  return `/api/admin/dropbox-token`
+}
+
+/**
+ * Prüft das Admin-Passwort und den neuen Token bei Dropbox, bevor dieser verschlüsselt gespeichert wird
+ * @summary Dropbox-Token erneuern
+ */
+export const updateDropboxToken = async (dropboxTokenUpdate: DropboxTokenUpdate, options?: RequestInit): Promise<DropboxTokenUpdateResult> => {
+
+  return customFetch<DropboxTokenUpdateResult>(getUpdateDropboxTokenUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(dropboxTokenUpdate)
+  }
+);}
+
+
+
+
+export const getUpdateDropboxTokenMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDropboxToken>>, TError,{data: BodyType<DropboxTokenUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDropboxToken>>, TError,{data: BodyType<DropboxTokenUpdate>}, TContext> => {
+
+const mutationKey = ['updateDropboxToken'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDropboxToken>>, {data: BodyType<DropboxTokenUpdate>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateDropboxToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDropboxTokenMutationResult = NonNullable<Awaited<ReturnType<typeof updateDropboxToken>>>
+    export type UpdateDropboxTokenMutationBody = BodyType<DropboxTokenUpdate>
+    export type UpdateDropboxTokenMutationError = ErrorType<void>
+
+    /**
+ * @summary Dropbox-Token erneuern
+ */
+export const useUpdateDropboxToken = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDropboxToken>>, TError,{data: BodyType<DropboxTokenUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateDropboxToken>>,
+        TError,
+        {data: BodyType<DropboxTokenUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateDropboxTokenMutationOptions(options));
+    }
 
 export const getGetRechnungenUrl = () => {
 

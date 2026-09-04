@@ -1,29 +1,48 @@
 import { Router } from "express";
+import { UpdateSumupApiKeyBody, UpdateSumupApiKeyResponse } from "@workspace/api-zod";
+import {
+  getSumupApiKey,
+  isAdminPasswordValid,
+  saveSumupApiKey,
+} from "../lib/sumupCredentials";
 
 const router = Router();
+const failedAdminAttempts = new Map<string, { count: number; blockedUntil: number }>();
+const MAX_ADMIN_ATTEMPTS = 5;
+const ADMIN_BLOCK_MS = 15 * 60 * 1000;
 
-const API_KEY = process.env["SUMUP_API_KEY"];
+async function getMerchant(apiKey: string): Promise<{ merchantName: string; merchantCode: string } | null> {
+  const response = await fetch("https://api.sumup.com/v0.1/me", {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!response.ok) return null;
+  const data = await response.json() as {
+    merchant_profile?: { merchant_code?: string; legal_name?: string };
+  };
+  return {
+    merchantName: data.merchant_profile?.legal_name ?? "SumUp",
+    merchantCode: data.merchant_profile?.merchant_code ?? "",
+  };
+}
 
 // ── GET /api/auth/sumup/status
 router.get("/auth/sumup/status", async (req, res) => {
-  if (!API_KEY) {
+  const apiKey = await getSumupApiKey();
+  if (!apiKey) {
     res.json({ connected: false, merchantName: null, merchantCode: null, redirectUri: null });
     return;
   }
   try {
-    const meRes = await fetch("https://api.sumup.com/v0.1/me", {
-      headers: { Authorization: `Bearer ${API_KEY}` },
-    });
-    if (!meRes.ok) {
-      req.log.warn({ status: meRes.status }, "SumUp /me check failed");
+    const merchant = await getMerchant(apiKey);
+    if (!merchant) {
+      req.log.warn("SumUp /me check failed");
       res.json({ connected: false, merchantName: null, merchantCode: null, redirectUri: null });
       return;
     }
-    const me = await meRes.json() as { merchant_profile?: { merchant_code?: string; legal_name?: string } };
     res.json({
       connected: true,
-      merchantName: me.merchant_profile?.legal_name ?? "SumUp",
-      merchantCode: me.merchant_profile?.merchant_code ?? "",
+      merchantName: merchant.merchantName,
+      merchantCode: merchant.merchantCode,
       redirectUri: null,
     });
   } catch (err) {
@@ -44,7 +63,8 @@ export interface SumupTx {
 }
 
 export async function fetchAllTodayTransactions(): Promise<SumupTx[]> {
-  if (!API_KEY) return [];
+  const apiKey = await getSumupApiKey();
+  if (!apiKey) return [];
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -65,7 +85,7 @@ export async function fetchAllTodayTransactions(): Promise<SumupTx[]> {
 
     const res = await fetch(
       `https://api.sumup.com/v0.1/me/transactions/history?${params}`,
-      { headers: { Authorization: `Bearer ${API_KEY}` } }
+      { headers: { Authorization: `Bearer ${apiKey}` } }
     );
     if (!res.ok) break;
 
@@ -84,7 +104,8 @@ export async function fetchAllTodayTransactions(): Promise<SumupTx[]> {
 
 // ── GET /api/sumup/transactions
 router.get("/sumup/transactions", async (req, res) => {
-  if (!API_KEY) {
+  const apiKey = await getSumupApiKey();
+  if (!apiKey) {
     res.json({ connected: false, totalAmount: 0, count: 0, currency: "EUR", transactions: [] });
     return;
   }
@@ -106,6 +127,54 @@ router.get("/sumup/transactions", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "SumUp transactions error");
     res.status(500).json({ error: "Failed to fetch transactions" });
+  }
+});
+
+router.put("/admin/sumup-api-key", async (req, res): Promise<void> => {
+  const parsed = UpdateSumupApiKeyBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Admin-Passwort oder API-Key fehlt bzw. ist ungültig." });
+    return;
+  }
+
+  const clientId = req.ip || "unknown";
+  const attempt = failedAdminAttempts.get(clientId);
+  if (attempt?.blockedUntil && attempt.blockedUntil > Date.now()) {
+    res.status(429).json({ error: "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen." });
+    return;
+  }
+
+  if (!isAdminPasswordValid(parsed.data.adminPassword)) {
+    const count = (attempt?.count ?? 0) + 1;
+    failedAdminAttempts.set(clientId, {
+      count,
+      blockedUntil: count >= MAX_ADMIN_ATTEMPTS ? Date.now() + ADMIN_BLOCK_MS : 0,
+    });
+    req.log.warn({ clientId, count }, "Invalid admin password for SumUp API key update");
+    res.status(401).json({ error: "Admin-Passwort ist falsch." });
+    return;
+  }
+
+  try {
+    const merchant = await getMerchant(parsed.data.apiKey.trim());
+    if (!merchant) {
+      res.status(400).json({ error: "Der neue SumUp-API-Key wurde von SumUp abgelehnt." });
+      return;
+    }
+
+    const updatedAt = await saveSumupApiKey(parsed.data.apiKey.trim());
+    failedAdminAttempts.delete(clientId);
+    req.log.info({ merchantCode: merchant.merchantCode }, "SumUp API key updated");
+    res.json(UpdateSumupApiKeyResponse.parse({
+      success: true,
+      connected: true,
+      merchantName: merchant.merchantName,
+      merchantCode: merchant.merchantCode,
+      updatedAt: updatedAt.toISOString(),
+    }));
+  } catch (err) {
+    req.log.error({ err }, "Failed to update SumUp API key");
+    res.status(500).json({ error: "Der API-Key konnte nicht gespeichert werden." });
   }
 });
 

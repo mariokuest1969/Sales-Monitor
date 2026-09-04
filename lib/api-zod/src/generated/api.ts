@@ -102,6 +102,55 @@ export const GetSumupTransactionsResponse = zod.object({
 
 
 /**
+ * Prüft das Admin-Passwort und den neuen Key bei SumUp, bevor dieser verschlüsselt gespeichert wird
+ * @summary SumUp API-Key erneuern
+ */
+export const updateSumupApiKeyBodyAdminPasswordMax = 256;
+
+export const updateSumupApiKeyBodyApiKeyMin = 20;
+export const updateSumupApiKeyBodyApiKeyMax = 1000;
+
+
+
+export const UpdateSumupApiKeyBody = zod.object({
+  "adminPassword": zod.string().min(1).max(updateSumupApiKeyBodyAdminPasswordMax),
+  "apiKey": zod.string().min(updateSumupApiKeyBodyApiKeyMin).max(updateSumupApiKeyBodyApiKeyMax)
+})
+
+export const UpdateSumupApiKeyResponse = zod.object({
+  "success": zod.boolean(),
+  "connected": zod.boolean(),
+  "merchantName": zod.string(),
+  "merchantCode": zod.string(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Prüft das Admin-Passwort und den neuen Token bei Dropbox, bevor dieser verschlüsselt gespeichert wird
+ * @summary Dropbox-Token erneuern
+ */
+export const updateDropboxTokenBodyAdminPasswordMax = 256;
+
+export const updateDropboxTokenBodyTokenMin = 20;
+export const updateDropboxTokenBodyTokenMax = 2000;
+
+
+
+export const UpdateDropboxTokenBody = zod.object({
+  "adminPassword": zod.string().min(1).max(updateDropboxTokenBodyAdminPasswordMax),
+  "token": zod.string().min(updateDropboxTokenBodyTokenMin).max(updateDropboxTokenBodyTokenMax)
+})
+
+export const UpdateDropboxTokenResponse = zod.object({
+  "success": zod.boolean(),
+  "connected": zod.boolean(),
+  "displayName": zod.string(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
  * Gibt alle abgeschlagenen Rechnungen mit Steueraufschlüsselung zurück
  * @summary Rechnungsjournal
  */
