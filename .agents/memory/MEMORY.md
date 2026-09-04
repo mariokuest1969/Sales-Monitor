@@ -1,2 +1,3 @@
 - [Dropbox file download via connectors-sdk](dropbox-download.md) — proxy routes to api.dropboxapi.com; use get_temporary_link then fetch to get file content
 - [Dropbox upload capability](dropbox-upload-scope.md) — visible OAuth scopes may omit write even when temporary-link uploads work; verify with a safe real upload
+- [Archive test isolation](archive-test-isolation.md) — daily archive tests must exclude live integration credentials so real transactions cannot change fixture ZIP contents

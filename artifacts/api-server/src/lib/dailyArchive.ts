@@ -15,6 +15,26 @@ interface ArchiveFile {
   content: string;
 }
 
+export type ArchiveUploader = (
+  destinationPath: string,
+  content: Buffer,
+) => Promise<void>;
+
+export interface DailyArchiveSchedulerOptions {
+  now?: () => Date;
+  upload?: (now: Date) => Promise<string>;
+  logger?: {
+    info: (...args: any[]) => unknown;
+    error: (...args: any[]) => unknown;
+  };
+  intervalMs?: number;
+  setIntervalFn?: (
+    handler: () => void,
+    timeout: number,
+  ) => ReturnType<typeof setInterval>;
+  startImmediately?: boolean;
+}
+
 const berlinFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Berlin",
   year: "numeric",
@@ -226,7 +246,10 @@ async function buildArchiveFiles(now: Date): Promise<ArchiveFile[]> {
   return files;
 }
 
-export async function runDailyArchiveUpload(now = new Date()): Promise<string> {
+export async function runDailyArchiveUpload(
+  now = new Date(),
+  uploader: ArchiveUploader = uploadBufferToDropbox,
+): Promise<string> {
   const sourcePath = getDropboxSourcePath();
   if (!sourcePath) {
     throw new Error("DROPBOX_JOURNAL_PATH is required for automatic archive uploads");
@@ -235,17 +258,24 @@ export async function runDailyArchiveUpload(now = new Date()): Promise<string> {
   const files = await buildArchiveFiles(now);
   const archiveName = `umsatz_monitor_${archiveTimestamp(now)}.zip`;
   const destinationPath = path.posix.join(path.posix.dirname(sourcePath), archiveName);
-  await uploadBufferToDropbox(destinationPath, createZip(files, now));
+  await uploader(destinationPath, createZip(files, now));
   logger.info({ destinationPath, fileCount: files.length }, "Daily Umsatz archive uploaded to Dropbox");
   return destinationPath;
 }
 
-export function startDailyArchiveScheduler(): void {
+export function startDailyArchiveScheduler(
+  options: DailyArchiveSchedulerOptions = {},
+): { checkNow: () => Promise<void>; stop: () => void } {
   let lastSuccessfulDate = "";
   let running = false;
+  const clock = options.now ?? (() => new Date());
+  const upload = options.upload ?? ((now: Date) => runDailyArchiveUpload(now));
+  const archiveLogger = options.logger ?? logger;
+  const intervalMs = options.intervalMs ?? 15_000;
+  const setIntervalFn = options.setIntervalFn ?? setInterval;
 
   const checkSchedule = async () => {
-    const now = new Date();
+    const now = clock();
     const parts = berlinParts(now);
     const date = `${parts["year"]}-${parts["month"]}-${parts["day"]}`;
     if (parts["hour"] !== "23" || parts["minute"] !== "59" || running || lastSuccessfulDate === date) {
@@ -254,10 +284,10 @@ export function startDailyArchiveScheduler(): void {
 
     running = true;
     try {
-      await runDailyArchiveUpload(now);
+      await upload(now);
       lastSuccessfulDate = date;
     } catch (err) {
-      logger.error(
+      archiveLogger.error(
         { err, scheduledDate: date, time: "23:59", timeZone: "Europe/Berlin" },
         "Daily Umsatz archive upload failed",
       );
@@ -266,7 +296,14 @@ export function startDailyArchiveScheduler(): void {
     }
   };
 
-  logger.info({ time: "23:59", timeZone: "Europe/Berlin" }, "Daily Umsatz archive scheduler started");
-  void checkSchedule();
-  setInterval(() => void checkSchedule(), 15_000);
+  archiveLogger.info({ time: "23:59", timeZone: "Europe/Berlin" }, "Daily Umsatz archive scheduler started");
+  const timer = setIntervalFn(() => void checkSchedule(), intervalMs);
+  if (options.startImmediately ?? true) {
+    void checkSchedule();
+  }
+
+  return {
+    checkNow: checkSchedule,
+    stop: () => clearInterval(timer),
+  };
 }

@@ -8,6 +8,7 @@
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "archive:once": "node --enable-source-maps ./dist/archiveOnce.mjs",
+    "test": "node ./tests/run.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

@@ -1,0 +1,22 @@
+roc.Kasse	title1	Test Bistro
+roc.Kasse	summary	XAbschlagBrutto	123,45
+roc.Kasse	summary	XAbschlagNetto	110,00
+roc.Kasse	summary	XAbschlagVat	13,45
+roc.Kasse	summary	XAbschlagBrutto1	100,00
+roc.Kasse	summary	XAbschlagNetto1	84,03
+roc.Kasse	summary	XAbschlagVat1	15,97
+roc.Kasse	summary	XAbschlagBrutto2	23,45
+roc.Kasse	summary	XAbschlagNetto2	21,93
+roc.Kasse	summary	XAbschlagVat2	1,52
+roc.Kasse	summary	XAbschlagCash	50,00
+roc.Kasse	summary	XAbschlagOffene	73,45
+roc.Kasse	summary	CountOfBill	1
+roc.Kasse	summary	CountOfGuests	2
+roc.Kasse	summary	AverageStay	45 min
+2026-07-31T21:00:00.000Z		Bonpos_USt					item	1	100,00	84,03	15,97
+2026-07-31T21:00:00.000Z		Bonpos	bon-1	2026-07-31T21:00:00.000Z	1	T1	item		Artikel A				1						Kategorie				20,00
+2026-07-31T21:10:00.000Z		Bonkopf		2026-07-31T21:10:00.000Z		T1	bon-1						2026-07-31T21:00:00.000Z
+2026-07-31T21:10:00.000Z		Bonkopf_USt		2026-07-31T21:10:00.000Z		T1	1	20,00	16,81	3,19
+	31.07.26 21:10:00 MESZ	Payment		Kartenzahlung	T1
+2026-07-31T21:30:00.000Z		Bonpos_USt					item-open	2	10,00	9,35	0,65
+2026-07-31T21:30:00.000Z		Bonpos	bon-2	2026-07-31T21:30:00.000Z	2	T2	item-open		Artikel B				1						Kategorie				10,00
