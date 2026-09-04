@@ -7,7 +7,7 @@ import {
 } from "./journalParser";
 import { getDropboxSourcePath } from "./dropboxSync";
 import { uploadBufferToDropbox } from "./dropboxUpload";
-import { logger } from "./logger";
+import { logger, logOperatorAlert } from "./logger";
 import { fetchAllTodayTransactions } from "../routes/sumup";
 
 interface ArchiveFile {
@@ -28,11 +28,26 @@ export interface DailyArchiveSchedulerOptions {
     error: (...args: any[]) => unknown;
   };
   intervalMs?: number;
+  failureAlertThreshold?: number;
+  operatorAlert?: (
+    context: Record<string, unknown>,
+    message: string,
+  ) => unknown;
   setIntervalFn?: (
     handler: () => void,
     timeout: number,
   ) => ReturnType<typeof setInterval>;
   startImmediately?: boolean;
+}
+
+const DEFAULT_FAILURE_ALERT_THRESHOLD = 3;
+
+function failureAlertThreshold(configured?: number): number {
+  const value = configured
+    ?? Number(process.env["DAILY_ARCHIVE_FAILURE_ALERT_THRESHOLD"] ?? DEFAULT_FAILURE_ALERT_THRESHOLD);
+  return Number.isInteger(value) && value > 0
+    ? value
+    : DEFAULT_FAILURE_ALERT_THRESHOLD;
 }
 
 const berlinFormatter = new Intl.DateTimeFormat("en-CA", {
@@ -268,10 +283,14 @@ export function startDailyArchiveScheduler(
 ): { checkNow: () => Promise<void>; stop: () => void } {
   let lastSuccessfulDate = "";
   let running = false;
+  let consecutiveFailures = 0;
+  let operatorAlertSent = false;
   const clock = options.now ?? (() => new Date());
   const upload = options.upload ?? ((now: Date) => runDailyArchiveUpload(now));
   const archiveLogger = options.logger ?? logger;
   const intervalMs = options.intervalMs ?? 15_000;
+  const alertThreshold = failureAlertThreshold(options.failureAlertThreshold);
+  const operatorAlert = options.operatorAlert ?? logOperatorAlert;
   const setIntervalFn = options.setIntervalFn ?? setInterval;
 
   const checkSchedule = async () => {
@@ -286,11 +305,33 @@ export function startDailyArchiveScheduler(
     try {
       await upload(now);
       lastSuccessfulDate = date;
+      consecutiveFailures = 0;
+      operatorAlertSent = false;
     } catch (err) {
+      consecutiveFailures += 1;
       archiveLogger.error(
-        { err, scheduledDate: date, time: "23:59", timeZone: "Europe/Berlin" },
+        {
+          err,
+          scheduledDate: date,
+          time: "23:59",
+          timeZone: "Europe/Berlin",
+          consecutiveFailures,
+        },
         "Daily Umsatz archive upload failed",
       );
+      if (consecutiveFailures >= alertThreshold && !operatorAlertSent) {
+        operatorAlertSent = true;
+        operatorAlert(
+          {
+            scheduledDate: date,
+            time: "23:59",
+            timeZone: "Europe/Berlin",
+            consecutiveFailures,
+            failureAlertThreshold: alertThreshold,
+          },
+          "OPERATOR ALERT: Daily Umsatz archive upload keeps failing",
+        );
+      }
     } finally {
       running = false;
     }

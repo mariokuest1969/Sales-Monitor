@@ -18,3 +18,10 @@ export const logger = pino({
         },
       }),
 });
+
+export function logOperatorAlert(
+  context: Record<string, unknown>,
+  message: string,
+): void {
+  logger.error({ ...context, operatorAlert: true }, message);
+}

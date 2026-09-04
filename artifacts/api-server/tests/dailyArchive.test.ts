@@ -124,6 +124,67 @@ describe("daily archive safeguards", () => {
     assert.equal(errors.length, 1);
   });
 
+  test("alerts once when consecutive failures reach the configured threshold", async () => {
+    const alerts: Array<{ context: Record<string, unknown>; message: string }> = [];
+    const scheduler = startDailyArchiveScheduler({
+      now: () => new Date("2026-08-30T21:59:00.000Z"),
+      upload: async () => {
+        throw new Error("simulated persistent Dropbox outage");
+      },
+      logger: quietLogger,
+      failureAlertThreshold: 2,
+      operatorAlert: (context, message) => alerts.push({ context, message }),
+      ...fakeTimer(),
+      startImmediately: false,
+    });
+    timers.push(scheduler);
+
+    await scheduler.checkNow();
+    assert.equal(alerts.length, 0);
+
+    await scheduler.checkNow();
+    assert.equal(alerts.length, 1);
+    assert.equal(alerts[0]?.message, "OPERATOR ALERT: Daily Umsatz archive upload keeps failing");
+    assert.equal(alerts[0]?.context["consecutiveFailures"], 2);
+    assert.equal(alerts[0]?.context["failureAlertThreshold"], 2);
+
+    await scheduler.checkNow();
+    assert.equal(alerts.length, 1);
+  });
+
+  test("a successful upload resets failure counting and duplicate suppression", async () => {
+    let now = new Date("2026-08-30T21:59:00.000Z");
+    let shouldFail = true;
+    const alerts: Array<Record<string, unknown>> = [];
+    const scheduler = startDailyArchiveScheduler({
+      now: () => now,
+      upload: async () => {
+        if (shouldFail) throw new Error("simulated Dropbox outage");
+        return "test/archive.zip";
+      },
+      logger: quietLogger,
+      failureAlertThreshold: 2,
+      operatorAlert: (context) => alerts.push(context),
+      ...fakeTimer(),
+      startImmediately: false,
+    });
+    timers.push(scheduler);
+
+    await scheduler.checkNow();
+    await scheduler.checkNow();
+    assert.equal(alerts.length, 1);
+
+    shouldFail = false;
+    await scheduler.checkNow();
+
+    now = new Date("2026-08-31T21:59:00.000Z");
+    shouldFail = true;
+    await scheduler.checkNow();
+    await scheduler.checkNow();
+    assert.equal(alerts.length, 2);
+    assert.equal(alerts[1]?.["consecutiveFailures"], 2);
+  });
+
   test("uploads a valid ZIP containing the expected CSV files", async () => {
     let uploadedPath = "";
     let uploadedContent: Buffer | undefined;
