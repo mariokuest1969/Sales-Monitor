@@ -519,7 +519,7 @@ export default function Home() {
                   Dropbox-Token erneuern
                 </DialogTitle>
                 <DialogDescription>
-                  Der Token wird bei Dropbox geprüft und muss Schreibzugriff auf den Journal-Ordner besitzen.
+                  Der Token wird bei Dropbox geprüft und muss Schreibzugriff auf den Journal-Ordner besitzen. Kurzlebige Access-Tokens müssen nach Ablauf ersetzt werden.
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={submitDropboxToken} className="space-y-4">
@@ -1364,7 +1364,7 @@ export default function Home() {
                            }
                          }
 
-                         return vatGroups.flatMap((vatGroup, vgi) => [
+                          const vatRows = vatGroups.flatMap((vatGroup, vgi) => [
                            ...vatGroup.rows.map((pos, idx) => posRow(pos, gi * 100000 + vgi * 1000 + idx)),
                            <tr key={`subtotal-${gi}-${vgi}`} className="bg-muted/20 border-t border-border/60">
                              <td className="px-4 py-1.5 text-xs text-muted-foreground">Zwischensumme</td>
@@ -1387,6 +1387,31 @@ export default function Home() {
                              </td>
                            </tr>,
                          ]);
+
+                          const tableTotal = tableGroup.rows.reduce((sum, pos) => sum + (pos.brutto ?? 0), 0);
+                          const tableQuantity = tableGroup.rows
+                            .filter((pos) => !pos.storno)
+                            .reduce((sum, pos) => sum + (pos.quantity ?? 1), 0);
+
+                          return [
+                            ...vatRows,
+                            <tr key={`table-total-${gi}`} className="bg-primary/10 border-y-2 border-primary/30">
+                              <td className="px-4 py-2 text-xs font-semibold text-primary">Gesamtsumme</td>
+                              <td className="px-4 py-2 whitespace-nowrap">
+                                <span className="bg-primary text-primary-foreground text-xs px-2 py-0.5 rounded font-semibold">
+                                  Tisch {tableGroup.label}
+                                </span>
+                              </td>
+                              <td className="px-4 py-2 font-semibold text-sm">
+                                {tableQuantity}× Positionen
+                              </td>
+                              <td className="px-4 py-2" />
+                              <td className="px-4 py-2 text-right text-xs font-medium text-primary">inkl. MwSt</td>
+                              <td className="px-4 py-2 text-right font-mono text-base font-bold text-primary">
+                                {formatEur(tableTotal)}
+                              </td>
+                            </tr>,
+                          ];
                        });
                     })()}
                   </tbody>

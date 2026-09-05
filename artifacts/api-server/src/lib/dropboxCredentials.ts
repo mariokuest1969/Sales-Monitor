@@ -1,4 +1,5 @@
 import {
+  deleteEncryptedSetting,
   getEncryptedSetting,
   saveEncryptedSetting,
 } from "./sumupCredentials";
@@ -18,6 +19,10 @@ export async function getDropboxAccessToken(): Promise<string | null> {
 
 export async function saveDropboxAccessToken(token: string): Promise<Date> {
   return saveEncryptedSetting(SETTING_KEY, token);
+}
+
+export async function clearDropboxAccessToken(): Promise<void> {
+  await deleteEncryptedSetting(SETTING_KEY);
 }
 
 export async function verifyDropboxAccessToken(token: string): Promise<DropboxAccount | null> {

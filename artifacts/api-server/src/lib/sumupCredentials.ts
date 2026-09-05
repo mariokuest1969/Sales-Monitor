@@ -81,6 +81,10 @@ export async function saveEncryptedSetting(settingKey: string, value: string): P
   return updatedAt;
 }
 
+export async function deleteEncryptedSetting(settingKey: string): Promise<void> {
+  await db.delete(appSettingsTable).where(eq(appSettingsTable.key, settingKey));
+}
+
 export async function getSumupApiKey(): Promise<string | null> {
   return getEncryptedSetting(SETTING_KEY, process.env["SUMUP_API_KEY"] ?? null);
 }

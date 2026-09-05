@@ -1,6 +1,7 @@
 import https from "https";
 import { ReplitConnectors } from "@replit/connectors-sdk";
-import { getDropboxAccessToken } from "./dropboxCredentials";
+import { clearDropboxAccessToken, getDropboxAccessToken } from "./dropboxCredentials";
+import { logger } from "./logger";
 
 function uploadViaHttps(link: string, body: Buffer): Promise<{ status: number; text: string }> {
   return new Promise((resolve, reject) => {
@@ -46,10 +47,15 @@ export async function uploadBufferToDropbox(destinationPath: string, content: Bu
       },
       body: content,
     });
-    if (!response.ok) {
+    if (response.ok) {
+      return;
+    }
+    if (response.status === 401) {
+      await clearDropboxAccessToken();
+      logger.warn("Expired manual Dropbox token removed; using managed Dropbox connection");
+    } else {
       throw new Error(`Dropbox direct upload failed (${response.status}): ${await response.text()}`);
     }
-    return;
   }
 
   const connectors = new ReplitConnectors();
