@@ -1,6 +1,11 @@
 import https from "https";
 import { ReplitConnectors } from "@replit/connectors-sdk";
-import { clearDropboxAccessToken, getDropboxAccessToken } from "./dropboxCredentials";
+import {
+  clearDropboxAccessToken,
+  getDropboxAccessToken,
+  getManualDropboxPathCandidates,
+  rememberManualDropboxPath,
+} from "./dropboxCredentials";
 import { logger } from "./logger";
 
 function uploadViaHttps(link: string, body: Buffer): Promise<{ status: number; text: string }> {
@@ -33,26 +38,38 @@ function uploadViaHttps(link: string, body: Buffer): Promise<{ status: number; t
 export async function uploadBufferToDropbox(destinationPath: string, content: Buffer): Promise<void> {
   const accessToken = await getDropboxAccessToken();
   if (accessToken) {
-    const response = await fetch("https://content.dropboxapi.com/2/files/upload", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/octet-stream",
-        "Dropbox-API-Arg": JSON.stringify({
-          path: destinationPath,
-          mode: "overwrite",
-          autorename: false,
-          mute: true,
-        }),
-      },
-      body: content,
-    });
+    let response: Response | null = null;
+    for (const candidate of getManualDropboxPathCandidates(destinationPath)) {
+      response = await fetch("https://content.dropboxapi.com/2/files/upload", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/octet-stream",
+          "Dropbox-API-Arg": JSON.stringify({
+            path: candidate,
+            mode: "overwrite",
+            autorename: false,
+            mute: true,
+          }),
+        },
+        body: content,
+      });
+      if (response.ok) {
+        rememberManualDropboxPath(destinationPath, candidate);
+        break;
+      }
+      if (response.status !== 409) break;
+    }
+    if (!response) throw new Error("Dropbox direct upload did not run");
     if (response.ok) {
       return;
     }
-    if (response.status === 401) {
+    if (response.status === 401 || response.status === 409) {
       await clearDropboxAccessToken();
-      logger.warn("Expired manual Dropbox token removed; using managed Dropbox connection");
+      logger.warn(
+        { status: response.status },
+        "Unusable manual Dropbox token removed; using managed Dropbox connection",
+      );
     } else {
       throw new Error(`Dropbox direct upload failed (${response.status}): ${await response.text()}`);
     }

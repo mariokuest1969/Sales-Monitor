@@ -316,6 +316,29 @@ export default function Home() {
     });
   }
 
+  function getRechnungsZeitbloecke() {
+    const sorted = [...rechnungen].sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
+    );
+    return [
+      {
+        label: "11 bis 15 Uhr",
+        rows: sorted.filter((rechnung) => new Date(rechnung.timestamp).getHours() < 15),
+      },
+      {
+        label: "15 bis 17 Uhr",
+        rows: sorted.filter((rechnung) => {
+          const hour = new Date(rechnung.timestamp).getHours();
+          return hour >= 15 && hour < 17;
+        }),
+      },
+      {
+        label: "17 Uhr bis Ende",
+        rows: sorted.filter((rechnung) => new Date(rechnung.timestamp).getHours() >= 17),
+      },
+    ].filter((block) => block.rows.length > 0);
+  }
+
   // --- CSV export helpers ---
   function getSumupCsvRows(): string[][] {
     const txs = [...(sumupData?.transactions ?? [])].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
@@ -425,21 +448,34 @@ export default function Home() {
 
   function getRechnungenCsvRows(): string[][] {
     const rows: string[][] = [["Zeit", "Bon-Nr.", "Tisch", "Eröffnet", "Zahlungsart", "Brutto 19%", "Netto 19%", "MwSt 19%", "Brutto 7%", "Netto 7%", "MwSt 7%", "Steuerfrei", "Gesamt (EUR)"]];
-    for (const r of rechnungen) {
+    for (const block of getRechnungsZeitbloecke()) {
+      for (const r of block.rows) {
+        rows.push([
+          formatTime(r.timestamp),
+          r.bonNr,
+          r.tableId,
+          formatTime(r.openedAt),
+          r.paymentType,
+          r.brutto19.toFixed(2).replace(".", ","),
+          r.netto19.toFixed(2).replace(".", ","),
+          r.vat19.toFixed(2).replace(".", ","),
+          r.brutto7.toFixed(2).replace(".", ","),
+          r.netto7.toFixed(2).replace(".", ","),
+          r.vat7.toFixed(2).replace(".", ","),
+          r.bruttoSteuerFrei.toFixed(2).replace(".", ","),
+          r.brutto.toFixed(2).replace(".", ","),
+        ]);
+      }
       rows.push([
-        formatTime(r.timestamp),
-        r.bonNr,
-        r.tableId,
-        formatTime(r.openedAt),
-        r.paymentType,
-        r.brutto19.toFixed(2).replace(".", ","),
-        r.netto19.toFixed(2).replace(".", ","),
-        r.vat19.toFixed(2).replace(".", ","),
-        r.brutto7.toFixed(2).replace(".", ","),
-        r.netto7.toFixed(2).replace(".", ","),
-        r.vat7.toFixed(2).replace(".", ","),
-        r.bruttoSteuerFrei.toFixed(2).replace(".", ","),
-        r.brutto.toFixed(2).replace(".", ","),
+        "", "", "", "", `Zwischensumme ${block.label}`,
+        block.rows.reduce((sum, r) => sum + r.brutto19, 0).toFixed(2).replace(".", ","),
+        block.rows.reduce((sum, r) => sum + r.netto19, 0).toFixed(2).replace(".", ","),
+        block.rows.reduce((sum, r) => sum + r.vat19, 0).toFixed(2).replace(".", ","),
+        block.rows.reduce((sum, r) => sum + r.brutto7, 0).toFixed(2).replace(".", ","),
+        block.rows.reduce((sum, r) => sum + r.netto7, 0).toFixed(2).replace(".", ","),
+        block.rows.reduce((sum, r) => sum + r.vat7, 0).toFixed(2).replace(".", ","),
+        block.rows.reduce((sum, r) => sum + r.bruttoSteuerFrei, 0).toFixed(2).replace(".", ","),
+        block.rows.reduce((sum, r) => sum + r.brutto, 0).toFixed(2).replace(".", ","),
       ]);
     }
     const totalBrutto = rechnungen.reduce((s, r) => s + r.brutto, 0);
@@ -1169,34 +1205,50 @@ export default function Home() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/30">
-                    {rechnungen.map((r) => (
-                      <tr key={`${r.bonNr}-${r.timestamp}`} className="hover:bg-muted/20 transition-colors">
-                        <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(r.timestamp)}</td>
-                        <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(r.openedAt)}</td>
-                        <td className="px-4 py-2">
-                          <span className="bg-muted/50 text-muted-foreground text-xs px-2 py-0.5 rounded">
-                            Tisch {r.tableId}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2">
-                          <span className={`text-xs px-1.5 py-0.5 rounded capitalize ${
-                            r.paymentType === "bar"
-                              ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                              : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
-                          }`}>
-                            {r.paymentType}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-xs">{r.brutto19 > 0 ? formatEur(r.brutto19) : "—"}</td>
-                        <td className="px-4 py-2 text-right font-mono text-xs text-primary/70">{r.vat19 > 0 ? formatEur(r.vat19) : "—"}</td>
-                        <td className="px-4 py-2 text-right font-mono text-xs">{r.brutto7 > 0 ? formatEur(r.brutto7) : "—"}</td>
-                        <td className="px-4 py-2 text-right font-mono text-xs text-primary/70">{r.vat7 > 0 ? formatEur(r.vat7) : "—"}</td>
-                        {rechnungen.some(r2 => r2.bruttoSteuerFrei !== 0) && (
-                          <td className="px-4 py-2 text-right font-mono text-xs text-sky-400">{r.bruttoSteuerFrei !== 0 ? formatEur(r.bruttoSteuerFrei) : "—"}</td>
+                    {getRechnungsZeitbloecke().flatMap((block) => [
+                      ...block.rows.map((r) => (
+                        <tr key={`${r.bonNr}-${r.timestamp}`} className="hover:bg-muted/20 transition-colors">
+                          <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(r.timestamp)}</td>
+                          <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(r.openedAt)}</td>
+                          <td className="px-4 py-2">
+                            <span className="bg-muted/50 text-muted-foreground text-xs px-2 py-0.5 rounded">
+                              Tisch {r.tableId}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2">
+                            <span className={`text-xs px-1.5 py-0.5 rounded capitalize ${
+                              r.paymentType === "bar"
+                                ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                                : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                            }`}>
+                              {r.paymentType}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2 text-right font-mono text-xs">{r.brutto19 > 0 ? formatEur(r.brutto19) : "—"}</td>
+                          <td className="px-4 py-2 text-right font-mono text-xs text-primary/70">{r.vat19 > 0 ? formatEur(r.vat19) : "—"}</td>
+                          <td className="px-4 py-2 text-right font-mono text-xs">{r.brutto7 > 0 ? formatEur(r.brutto7) : "—"}</td>
+                          <td className="px-4 py-2 text-right font-mono text-xs text-primary/70">{r.vat7 > 0 ? formatEur(r.vat7) : "—"}</td>
+                          {rechnungen.some(r2 => r2.bruttoSteuerFrei !== 0) && (
+                            <td className="px-4 py-2 text-right font-mono text-xs text-sky-400">{r.bruttoSteuerFrei !== 0 ? formatEur(r.bruttoSteuerFrei) : "—"}</td>
+                          )}
+                          <td className="px-4 py-2 text-right font-mono font-semibold">{formatEur(r.brutto)}</td>
+                        </tr>
+                      )),
+                      <tr key={`subtotal-${block.label}`} className="border-y-2 border-primary/25 bg-primary/10 font-semibold">
+                        <td className="px-4 py-2 text-xs text-primary">Zwischensumme</td>
+                        <td className="px-4 py-2 text-xs text-primary whitespace-nowrap">{block.label}</td>
+                        <td className="px-4 py-2" />
+                        <td className="px-4 py-2 text-xs text-muted-foreground">{block.rows.length} Rechnungen</td>
+                        <td className="px-4 py-2 text-right font-mono text-xs">{formatEur(block.rows.reduce((sum, r) => sum + r.brutto19, 0))}</td>
+                        <td className="px-4 py-2 text-right font-mono text-xs text-primary/70">{formatEur(block.rows.reduce((sum, r) => sum + r.vat19, 0))}</td>
+                        <td className="px-4 py-2 text-right font-mono text-xs">{formatEur(block.rows.reduce((sum, r) => sum + r.brutto7, 0))}</td>
+                        <td className="px-4 py-2 text-right font-mono text-xs text-primary/70">{formatEur(block.rows.reduce((sum, r) => sum + r.vat7, 0))}</td>
+                        {rechnungen.some(r => r.bruttoSteuerFrei !== 0) && (
+                          <td className="px-4 py-2 text-right font-mono text-xs text-sky-400">{formatEur(block.rows.reduce((sum, r) => sum + r.bruttoSteuerFrei, 0))}</td>
                         )}
-                        <td className="px-4 py-2 text-right font-mono font-semibold">{formatEur(r.brutto)}</td>
-                      </tr>
-                    ))}
+                        <td className="px-4 py-2 text-right font-mono text-base text-primary">{formatEur(block.rows.reduce((sum, r) => sum + r.brutto, 0))}</td>
+                      </tr>,
+                    ])}
                   </tbody>
                   <tfoot>
                     <tr className="border-t-2 border-border bg-muted/10 font-semibold text-sm">
