@@ -39,6 +39,14 @@ function journalHour(timestamp: string): number {
   return Number.isNaN(parsed.getTime()) ? 0 : parsed.getHours();
 }
 
+function rechnungDauerMinuten(openedAt: string, closedAt: string): number | null {
+  if (!openedAt || !closedAt) return null;
+  const start = journalTimestampValue(openedAt);
+  const end = journalTimestampValue(closedAt);
+  if (!start || !end || end < start) return null;
+  return Math.round((end - start) / 60_000);
+}
+
 function csvContent(rows: string[][]): string {
   const bom = "\uFEFF";
   return bom + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
@@ -486,14 +494,16 @@ export default function Home() {
   }
 
   function getRechnungenCsvRows(): string[][] {
-    const rows: string[][] = [["Zeit", "Bon-Nr.", "Tisch", "Eröffnet", "Zahlungsart", "Brutto 19%", "Netto 19%", "MwSt 19%", "Brutto 7%", "Netto 7%", "MwSt 7%", "Steuerfrei", "Gesamt (EUR)"]];
+    const rows: string[][] = [["Start", "Ende", "Verweildauer (Min.)", "Bon-Nr.", "Tisch", "Zahlungsart", "Brutto 19%", "Netto 19%", "MwSt 19%", "Brutto 7%", "Netto 7%", "MwSt 7%", "Steuerfrei", "Gesamt (EUR)"]];
     for (const block of getRechnungsZeitbloecke()) {
       for (const r of block.rows) {
+        const dauerMinuten = rechnungDauerMinuten(r.openedAt, r.timestamp);
         rows.push([
+          formatTime(r.openedAt),
           formatTime(r.timestamp),
+          dauerMinuten === null ? "" : String(dauerMinuten),
           r.bonNr,
           r.tableId,
-          formatTime(r.openedAt),
           r.paymentType,
           r.brutto19.toFixed(2).replace(".", ","),
           r.netto19.toFixed(2).replace(".", ","),
@@ -506,7 +516,7 @@ export default function Home() {
         ]);
       }
       rows.push([
-        "", "", "", "", `Zwischensumme ${block.label}`,
+        "", "", "", "", "", `Zwischensumme ${block.label}`,
         block.rows.reduce((sum, r) => sum + r.brutto19, 0).toFixed(2).replace(".", ","),
         block.rows.reduce((sum, r) => sum + r.netto19, 0).toFixed(2).replace(".", ","),
         block.rows.reduce((sum, r) => sum + r.vat19, 0).toFixed(2).replace(".", ","),
@@ -518,7 +528,7 @@ export default function Home() {
       ]);
     }
     const totalBrutto = rechnungen.reduce((s, r) => s + r.brutto, 0);
-    rows.push(["", "", "", "", "Gesamt", "", "", "", "", "", "", "", totalBrutto.toFixed(2).replace(".", ",")]);
+    rows.push(["", "", "", "", "", "Gesamt", "", "", "", "", "", "", "", totalBrutto.toFixed(2).replace(".", ",")]);
     return rows;
   }
 
@@ -1235,8 +1245,9 @@ export default function Home() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border/50 bg-muted/5 text-xs text-muted-foreground">
-                      <th className="text-left px-4 py-2 font-medium w-20">Zeit</th>
-                      <th className="text-left px-4 py-2 font-medium w-20">Eröffnet</th>
+                      <th className="text-left px-4 py-2 font-medium w-20">Start</th>
+                      <th className="text-left px-4 py-2 font-medium w-20">Ende</th>
+                      <th className="text-right px-4 py-2 font-medium whitespace-nowrap">Dauer (Min.)</th>
                       <th className="text-left px-4 py-2 font-medium w-28">Tisch</th>
                       <th className="text-left px-4 py-2 font-medium w-16">Zahlung</th>
                       <th className="text-right px-4 py-2 font-medium">19% Brutto</th>
@@ -1253,8 +1264,14 @@ export default function Home() {
                     {getRechnungsZeitbloecke().flatMap((block) => [
                       ...block.rows.map((r) => (
                         <tr key={`${r.bonNr}-${r.timestamp}`} className="hover:bg-muted/20 transition-colors">
-                          <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(r.timestamp)}</td>
                           <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(r.openedAt)}</td>
+                          <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{formatTime(r.timestamp)}</td>
+                          <td className="px-4 py-2 text-right font-mono text-xs font-semibold">
+                            {(() => {
+                              const dauerMinuten = rechnungDauerMinuten(r.openedAt, r.timestamp);
+                              return dauerMinuten === null ? "—" : `${dauerMinuten} min`;
+                            })()}
+                          </td>
                           <td className="px-4 py-2">
                             <span className="bg-muted/50 text-muted-foreground text-xs px-2 py-0.5 rounded">
                               Tisch {r.tableId}
@@ -1283,6 +1300,7 @@ export default function Home() {
                         <td className="px-4 py-2 text-xs text-primary">Zwischensumme</td>
                         <td className="px-4 py-2 text-xs text-primary whitespace-nowrap">{block.label}</td>
                         <td className="px-4 py-2" />
+                        <td className="px-4 py-2" />
                         <td className="px-4 py-2 text-xs text-muted-foreground">{block.rows.length} Rechnungen</td>
                         <td className="px-4 py-2 text-right font-mono text-xs">{formatEur(block.rows.reduce((sum, r) => sum + r.brutto19, 0))}</td>
                         <td className="px-4 py-2 text-right font-mono text-xs text-primary/70">{formatEur(block.rows.reduce((sum, r) => sum + r.vat19, 0))}</td>
@@ -1298,6 +1316,7 @@ export default function Home() {
                   <tfoot>
                     <tr className="border-t-2 border-border bg-muted/10 font-semibold text-sm">
                       <td className="px-4 py-2 text-muted-foreground text-xs">Gesamt</td>
+                      <td className="px-4 py-2" />
                       <td className="px-4 py-2" />
                       <td className="px-4 py-2" />
                       <td className="px-4 py-2" />
