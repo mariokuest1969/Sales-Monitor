@@ -13,6 +13,32 @@ type CsvFile = {
   content: string;
 };
 
+function journalTimestampValue(timestamp: string): number {
+  const match = timestamp.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/,
+  );
+  if (match) {
+    const [, year, month, day, hour, minute, second] = match;
+    return Date.UTC(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+      Number(hour),
+      Number(minute),
+      Number(second),
+    );
+  }
+  const parsed = new Date(timestamp).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function journalHour(timestamp: string): number {
+  const match = timestamp.match(/T(\d{2}):\d{2}:\d{2}/);
+  if (match) return Number(match[1]);
+  const parsed = new Date(timestamp);
+  return Number.isNaN(parsed.getTime()) ? 0 : parsed.getHours();
+}
+
 function csvContent(rows: string[][]): string {
   const bom = "\uFEFF";
   return bom + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
@@ -326,23 +352,26 @@ export default function Home() {
 
   function getRechnungsZeitbloecke() {
     const sorted = [...rechnungen].sort(
-      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
+      (a, b) => journalTimestampValue(a.timestamp) - journalTimestampValue(b.timestamp),
     );
     return [
       {
         label: "11 bis 15 Uhr",
-        rows: sorted.filter((rechnung) => new Date(rechnung.timestamp).getHours() < 15),
+        rows: sorted.filter((rechnung) => {
+          const hour = journalHour(rechnung.timestamp);
+          return hour >= 11 && hour < 15;
+        }),
       },
       {
         label: "15 bis 17 Uhr",
         rows: sorted.filter((rechnung) => {
-          const hour = new Date(rechnung.timestamp).getHours();
+          const hour = journalHour(rechnung.timestamp);
           return hour >= 15 && hour < 17;
         }),
       },
       {
         label: "17 Uhr bis Ende",
-        rows: sorted.filter((rechnung) => new Date(rechnung.timestamp).getHours() >= 17),
+        rows: sorted.filter((rechnung) => journalHour(rechnung.timestamp) >= 17),
       },
     ].filter((block) => block.rows.length > 0);
   }
