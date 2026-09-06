@@ -280,7 +280,15 @@ export default function Home() {
 
   const isEmpty = !isSummaryLoading && (!summary || (summary.brutto === 0 && summary.umsatzfrei === 0 && summary.countOfBill === 0));
 
-  const gesamtBrutto = (summary?.brutto ?? 0) + Math.max(0, summary?.umsatzfrei ?? 0);
+  const bonFeedBrutto19 = bonpos
+    .filter((position) => position.vatGroup === 1)
+    .reduce((sum, position) => sum + (position.brutto ?? 0), 0);
+  const bonFeedBrutto7 = bonpos
+    .filter((position) => position.vatGroup === 2)
+    .reduce((sum, position) => sum + (position.brutto ?? 0), 0);
+  const umsatzBrutto19 = summary?.brutto19 ?? bonFeedBrutto19;
+  const umsatzBrutto7 = summary?.brutto7 ?? bonFeedBrutto7;
+  const gesamtBrutto = umsatzBrutto19 + umsatzBrutto7;
   function pctOfGesamt(value: number | undefined): string {
     if (!gesamtBrutto || !value) return "0%";
     return `${((value / gesamtBrutto) * 100).toFixed(1).replace(".", ",")}%`;
@@ -369,7 +377,9 @@ export default function Home() {
         p.storno ? "Storno" : "",
       ]);
     }
-    const total = bonpos.reduce((s, p) => s + (p.brutto ?? 0), 0);
+    const total = bonpos
+      .filter((position) => position.vatGroup === 1 || position.vatGroup === 2)
+      .reduce((sum, position) => sum + (position.brutto ?? 0), 0);
     rows.push(["", "", "", "", "", "", total.toFixed(2).replace(".", ","), ""]);
     return rows;
   }
@@ -404,8 +414,8 @@ export default function Home() {
         : []),
       [
         "Gesamt",
-        ((summary?.brutto ?? 0) + Math.max(0, summary?.umsatzfrei ?? 0)).toFixed(2).replace(".", ","),
-        ((summary?.netto ?? 0) + Math.max(0, summary?.umsatzfrei ?? 0)).toFixed(2).replace(".", ","),
+        ((summary?.brutto19 ?? 0) + (summary?.brutto7 ?? 0)).toFixed(2).replace(".", ","),
+        ((summary?.netto19 ?? 0) + (summary?.netto7 ?? 0)).toFixed(2).replace(".", ","),
         (summary?.vat ?? 0).toFixed(2).replace(".", ","),
       ],
       [],
@@ -714,7 +724,7 @@ export default function Home() {
             <div className="h-8 w-px bg-border/50" />
             <div className="flex flex-col">
               <span className="text-xs text-muted-foreground">Ø pro Gast</span>
-              <span className="text-2xl font-bold tabular-nums">{formatEur(((summary.brutto ?? 0) + (summary.umsatzfrei ?? 0)) / guestCount)}</span>
+              <span className="text-2xl font-bold tabular-nums">{formatEur(gesamtBrutto / guestCount)}</span>
             </div>
           </>
         )}
@@ -773,7 +783,7 @@ export default function Home() {
                 </button>
               </div>
               <div className="text-5xl font-bold font-mono text-foreground tracking-tight">
-                {formatEur((summary?.brutto ?? 0) + Math.max(0, summary?.umsatzfrei ?? 0))}
+                {formatEur(gesamtBrutto)}
               </div>
             </div>
             <div className="col-span-3 lg:col-span-2 grid grid-cols-2 gap-6 bg-card/50 rounded-xl border border-border/50 p-6">
@@ -800,7 +810,9 @@ export default function Home() {
                   <Coffee className="w-5 h-5 text-primary" /> 19% Getränke
                 </h3>
                 <div className="flex items-center gap-2">
-                  <div className="text-xs font-mono bg-primary/15 text-primary px-2 py-1 rounded font-semibold">{pctOfGesamt(summary?.brutto19)}</div>
+                  <div className="text-xs font-mono bg-primary/15 text-primary px-2 py-1 rounded font-semibold">
+                    {pctOfGesamt(umsatzBrutto19)}
+                  </div>
                   <div className="text-xs font-mono bg-muted px-2 py-1 rounded text-muted-foreground">Grp. 1</div>
                 </div>
               </div>
@@ -826,7 +838,9 @@ export default function Home() {
                   <Utensils className="w-5 h-5 text-primary" /> 7% Speisen
                 </h3>
                 <div className="flex items-center gap-2">
-                  <div className="text-xs font-mono bg-primary/15 text-primary px-2 py-1 rounded font-semibold">{pctOfGesamt(summary?.brutto7)}</div>
+                  <div className="text-xs font-mono bg-primary/15 text-primary px-2 py-1 rounded font-semibold">
+                    {pctOfGesamt(umsatzBrutto7)}
+                  </div>
                   <div className="text-xs font-mono bg-muted px-2 py-1 rounded text-muted-foreground">Grp. 2</div>
                 </div>
               </div>
@@ -886,7 +900,9 @@ export default function Home() {
                       <Tag className="w-5 h-5 text-violet-400" />
                       <div>
                         <div className="font-medium text-sm">Gutscheine eingelöst</div>
-                        <div className="text-[11px] text-muted-foreground">Zahlungsmittel</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Zahlungsmittel · Nicht in der 7/19%-Aufteilung
+                        </div>
                       </div>
                     </div>
                     <span className="font-mono font-semibold text-lg text-violet-400">
@@ -900,7 +916,7 @@ export default function Home() {
                       <Tag className="w-5 h-5 text-sky-400" />
                       <div>
                         <span className="font-medium text-sm">Steuerfrei</span>
-                        <div className="text-[11px] text-muted-foreground">{pctOfGesamt(summary?.umsatzfrei)} vom Gesamtumsatz</div>
+                        <div className="text-[11px] text-muted-foreground">Nicht in der 7/19%-Aufteilung</div>
                       </div>
                     </div>
                     <span className="font-mono font-semibold text-lg text-sky-400">{formatEur(summary?.umsatzfrei)}</span>
@@ -1440,7 +1456,9 @@ export default function Home() {
                            </tr>,
                          ]);
 
-                          const tableTotal = tableGroup.rows.reduce((sum, pos) => sum + (pos.brutto ?? 0), 0);
+                          const tableTotal = tableGroup.rows
+                            .filter((pos) => pos.vatGroup === 1 || pos.vatGroup === 2)
+                            .reduce((sum, pos) => sum + (pos.brutto ?? 0), 0);
                           const tableQuantity = tableGroup.rows
                             .filter((pos) => !pos.storno)
                             .reduce((sum, pos) => sum + (pos.quantity ?? 1), 0);
@@ -1485,7 +1503,7 @@ export default function Home() {
                       <td className="px-4 py-2" />
                       <td className="px-4 py-2" />
                       <td className="px-4 py-2 text-right font-mono text-base">
-                        {formatEur(bonpos.reduce((s, p) => s + (p.brutto ?? 0), 0))}
+                         {formatEur(gesamtBrutto)}
                       </td>
                     </tr>
                   </tfoot>
