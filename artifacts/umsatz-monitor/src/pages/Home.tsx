@@ -320,6 +320,10 @@ export default function Home() {
   const bonFeedBrutto7 = bonpos
     .filter((position) => position.vatGroup === 2)
     .reduce((sum, position) => sum + (position.brutto ?? 0), 0);
+  const bonFeedGesamtAlleTransaktionen = bonpos.reduce(
+    (sum, position) => sum + (position.brutto ?? 0),
+    0,
+  );
   const umsatzBrutto19 = summary?.brutto19 ?? bonFeedBrutto19;
   const umsatzBrutto7 = summary?.brutto7 ?? bonFeedBrutto7;
   const gesamtBrutto = umsatzBrutto19 + umsatzBrutto7;
@@ -414,10 +418,7 @@ export default function Home() {
         p.storno ? "Storno" : "",
       ]);
     }
-    const total = bonpos
-      .filter((position) => position.vatGroup === 1 || position.vatGroup === 2)
-      .reduce((sum, position) => sum + (position.brutto ?? 0), 0);
-    rows.push(["", "", "", "", "", "", total.toFixed(2).replace(".", ","), ""]);
+    rows.push(["", "", "Gesamtsumme aller Transaktionen", "", "", "", bonFeedGesamtAlleTransaktionen.toFixed(2).replace(".", ","), ""]);
     return rows;
   }
 
@@ -1535,13 +1536,15 @@ export default function Home() {
                   </tbody>
                   <tfoot>
                     <tr className="border-t-2 border-border bg-muted/10 font-semibold text-sm">
-                      <td className="px-4 py-2 text-muted-foreground text-xs">Gesamt</td>
+                      <td className="px-4 py-2 text-primary text-xs font-semibold whitespace-nowrap">
+                        Gesamtsumme aller Transaktionen
+                      </td>
                       <td className="px-4 py-2" />
                       <td className="px-4 py-2">
                         <span className="text-primary mr-1.5">
-                          {bonpos.filter(p => !p.storno).reduce((s, p) => s + (p.quantity ?? 1), 0)}×
+                          {bonpos.length}
                         </span>
-                        Positionen
+                        Transaktionen
                         {bonpos.some(p => p.storno) && (
                           <span className="ml-2 text-xs text-red-400/70">
                             ({bonpos.filter(p => p.storno).length} Storno)
@@ -1551,7 +1554,7 @@ export default function Home() {
                       <td className="px-4 py-2" />
                       <td className="px-4 py-2" />
                       <td className="px-4 py-2 text-right font-mono text-base">
-                         {formatEur(gesamtBrutto)}
+                         {formatEur(bonFeedGesamtAlleTransaktionen)}
                       </td>
                     </tr>
                   </tfoot>
