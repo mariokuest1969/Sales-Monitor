@@ -406,7 +406,8 @@ export default function Home() {
   function getBonFeedCsvRows(): string[][] {
     const sorted = sortBonpos(bonpos, bonSort);
     const rows: string[][] = [["Zeit", "Tisch", "Artikel", "Kategorie", "MwSt", "Menge", "Betrag (EUR)", "Storno"]];
-    for (const p of sorted) {
+
+    const appendPosition = (p: typeof bonpos[0]) => {
       rows.push([
         formatTime(p.timestamp),
         String(p.tableId),
@@ -414,10 +415,61 @@ export default function Home() {
         p.category,
         vatLabel(p.vatGroup),
         String(p.quantity),
-        Math.abs(p.brutto).toFixed(2).replace(".", ","),
+        p.brutto.toFixed(2).replace(".", ","),
         p.storno ? "Storno" : "",
       ]);
+    };
+
+    if (bonSort === "tisch") {
+      const tableGroups = new Map<string, typeof bonpos>();
+      for (const position of sorted) {
+        const tableId = String(position.tableId ?? "");
+        const existing = tableGroups.get(tableId) ?? [];
+        existing.push(position);
+        tableGroups.set(tableId, existing);
+      }
+
+      for (const [tableId, tableRows] of tableGroups) {
+        const vatGroups = new Map<number, typeof bonpos>();
+        for (const position of tableRows) {
+          const vatGroup = position.vatGroup ?? 0;
+          const existing = vatGroups.get(vatGroup) ?? [];
+          existing.push(position);
+          vatGroups.set(vatGroup, existing);
+        }
+
+        for (const [vatGroup, vatRows] of vatGroups) {
+          vatRows.forEach(appendPosition);
+          rows.push([
+            "",
+            tableId,
+            `Zwischensumme Tisch ${tableId}`,
+            "",
+            vatLabel(vatGroup),
+            "",
+            vatRows.reduce((sum, position) => sum + (position.brutto ?? 0), 0).toFixed(2).replace(".", ","),
+            "",
+          ]);
+        }
+
+        const tableTotal = tableRows
+          .filter((position) => position.vatGroup === 1 || position.vatGroup === 2)
+          .reduce((sum, position) => sum + (position.brutto ?? 0), 0);
+        rows.push([
+          "",
+          tableId,
+          `Gesamtsumme Tisch ${tableId}`,
+          "",
+          "7% + 19%",
+          "",
+          tableTotal.toFixed(2).replace(".", ","),
+          "",
+        ]);
+      }
+    } else {
+      sorted.forEach(appendPosition);
     }
+
     rows.push(["", "", "Gesamtsumme aller Transaktionen", "", "", "", bonFeedGesamtAlleTransaktionen.toFixed(2).replace(".", ","), ""]);
     return rows;
   }
@@ -517,7 +569,7 @@ export default function Home() {
         ]);
       }
       rows.push([
-        "", "", "", "", "", `Zwischensumme ${block.label}`,
+        "Zwischensumme", block.label, "", "", `${block.rows.length} Rechnungen`, "",
         block.rows.reduce((sum, r) => sum + r.brutto19, 0).toFixed(2).replace(".", ","),
         block.rows.reduce((sum, r) => sum + r.netto19, 0).toFixed(2).replace(".", ","),
         block.rows.reduce((sum, r) => sum + r.vat19, 0).toFixed(2).replace(".", ","),
@@ -529,7 +581,7 @@ export default function Home() {
       ]);
     }
     const totalBrutto = rechnungen.reduce((s, r) => s + r.brutto, 0);
-    rows.push(["", "", "", "", "", "Gesamt", "", "", "", "", "", "", "", totalBrutto.toFixed(2).replace(".", ",")]);
+    rows.push(["Gesamt", "", "", "", `${rechnungen.length} Rechnungen`, "", "", "", "", "", "", "", "", totalBrutto.toFixed(2).replace(".", ",")]);
     return rows;
   }
 
