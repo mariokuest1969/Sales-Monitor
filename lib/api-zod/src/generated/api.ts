@@ -127,35 +127,42 @@ export const UpdateSumupApiKeyResponse = zod.object({
 
 
 /**
- * Prüft App Key, App Secret und Refresh Token bei Dropbox und speichert sie anschließend verschlüsselt
- * @summary Dropbox-OAuth2-Zugang erneuern
+ * Prüft das Admin-Passwort und erstellt eine einmalige Dropbox-Autorisierungsadresse
+ * @summary Dropbox-OAuth2-Verbindung starten
  */
-export const updateDropboxCredentialsBodyAdminPasswordMax = 256;
+export const startDropboxOAuthBodyAdminPasswordMax = 256;
 
-export const updateDropboxCredentialsBodyAppKeyMin = 3;
-export const updateDropboxCredentialsBodyAppKeyMax = 256;
+export const startDropboxOAuthBodyAppKeyMin = 3;
+export const startDropboxOAuthBodyAppKeyMax = 256;
 
-export const updateDropboxCredentialsBodyAppSecretMin = 3;
-export const updateDropboxCredentialsBodyAppSecretMax = 512;
-
-export const updateDropboxCredentialsBodyRefreshTokenMin = 10;
-export const updateDropboxCredentialsBodyRefreshTokenMax = 2000;
+export const startDropboxOAuthBodyAppSecretMin = 3;
+export const startDropboxOAuthBodyAppSecretMax = 512;
 
 
 
-export const UpdateDropboxCredentialsBody = zod.object({
-  "adminPassword": zod.string().min(1).max(updateDropboxCredentialsBodyAdminPasswordMax),
-  "appKey": zod.string().min(updateDropboxCredentialsBodyAppKeyMin).max(updateDropboxCredentialsBodyAppKeyMax),
-  "appSecret": zod.string().min(updateDropboxCredentialsBodyAppSecretMin).max(updateDropboxCredentialsBodyAppSecretMax),
-  "refreshToken": zod.string().min(updateDropboxCredentialsBodyRefreshTokenMin).max(updateDropboxCredentialsBodyRefreshTokenMax)
+export const StartDropboxOAuthBody = zod.object({
+  "adminPassword": zod.string().min(1).max(startDropboxOAuthBodyAdminPasswordMax),
+  "appKey": zod.string().min(startDropboxOAuthBodyAppKeyMin).max(startDropboxOAuthBodyAppKeyMax),
+  "appSecret": zod.string().min(startDropboxOAuthBodyAppSecretMin).max(startDropboxOAuthBodyAppSecretMax)
 })
 
-export const UpdateDropboxCredentialsResponse = zod.object({
-  "success": zod.boolean(),
-  "connected": zod.boolean(),
-  "displayName": zod.string(),
-  "updatedAt": zod.coerce.date()
+export const StartDropboxOAuthResponse = zod.object({
+  "authorizationUrl": zod.string().url(),
+  "redirectUri": zod.string().url()
 })
+
+
+/**
+ * Tauscht den einmaligen Dropbox-Code gegen einen Refresh Token und leitet zur App zurück
+ * @summary Dropbox-OAuth2-Callback
+ */
+export const FinishDropboxOAuthQueryParams = zod.object({
+  "code": zod.coerce.string().optional(),
+  "state": zod.coerce.string().optional(),
+  "error": zod.coerce.string().optional()
+})
+
+export const FinishDropboxOAuthResponse = zod.void()
 
 
 /**

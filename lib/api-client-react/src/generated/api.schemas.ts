@@ -142,7 +142,7 @@ export interface SumupApiKeyUpdateResult {
   updatedAt: string;
 }
 
-export interface DropboxOAuthCredentialsUpdate {
+export interface DropboxOAuthStart {
   /**
      * @minLength 1
      * @maxLength 256
@@ -158,18 +158,11 @@ export interface DropboxOAuthCredentialsUpdate {
      * @maxLength 512
      */
   appSecret: string;
-  /**
-     * @minLength 10
-     * @maxLength 2000
-     */
-  refreshToken: string;
 }
 
-export interface DropboxOAuthCredentialsUpdateResult {
-  success: boolean;
-  connected: boolean;
-  displayName: string;
-  updatedAt: string;
+export interface DropboxOAuthStartResult {
+  authorizationUrl: string;
+  redirectUri: string;
 }
 
 export interface UmsatzStatus {
@@ -184,5 +177,11 @@ export interface UmsatzStatus {
 
 export type GetSumupLogin200 = {
   url: string;
+};
+
+export type FinishDropboxOAuthParams = {
+code?: string;
+state?: string;
+error?: string;
 };
 

@@ -8,6 +8,7 @@ import { createHash } from "crypto";
 import { logger } from "./logger";
 
 const CREDENTIALS_SETTING_KEY = "dropbox_oauth_credentials";
+const PENDING_OAUTH_SETTING_KEY = "dropbox_oauth_pending";
 const LEGACY_TOKEN_SETTING_KEY = "dropbox_access_token";
 let preferredPathMode: "full" | "app-folder" | null = null;
 let cachedAccessToken: { token: string; expiresAt: number; credentialsHash: string } | null = null;
@@ -19,6 +20,14 @@ export interface DropboxOAuthCredentials {
   refreshToken: string;
 }
 
+export interface PendingDropboxOAuth {
+  state: string;
+  appKey: string;
+  appSecret: string;
+  redirectUri: string;
+  expiresAt: number;
+}
+
 export type DropboxOAuthFailureReason =
   | "invalid_client"
   | "invalid_grant"
@@ -27,6 +36,15 @@ export type DropboxOAuthFailureReason =
 
 export type DropboxOAuthExchangeResult =
   | { ok: true; accessToken: string; expiresIn: number }
+  | { ok: false; reason: DropboxOAuthFailureReason };
+
+export type DropboxAuthorizationCodeExchangeResult =
+  | {
+      ok: true;
+      accessToken: string;
+      refreshToken: string;
+      expiresIn: number;
+    }
   | { ok: false; reason: DropboxOAuthFailureReason };
 
 function appFolderRelativePath(dropboxPath: string): string | null {
@@ -131,6 +149,83 @@ export async function exchangeDropboxRefreshToken(
     accessToken: result.accessToken,
     expiresIn: result.expiresIn,
   };
+}
+
+export async function exchangeDropboxAuthorizationCode(
+  appKey: string,
+  appSecret: string,
+  code: string,
+  redirectUri: string,
+): Promise<DropboxAuthorizationCodeExchangeResult> {
+  const body = new URLSearchParams({
+    code,
+    grant_type: "authorization_code",
+    redirect_uri: redirectUri,
+  });
+  const response = await fetch("https://api.dropboxapi.com/oauth2/token", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${appKey}:${appSecret}`).toString("base64")}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body,
+  });
+  if (!response.ok) {
+    let reason: DropboxOAuthFailureReason = "dropbox_error";
+    try {
+      const errorBody = await response.json() as { error?: unknown };
+      if (
+        errorBody.error === "invalid_client"
+        || errorBody.error === "invalid_grant"
+        || errorBody.error === "unsupported_grant_type"
+      ) {
+        reason = errorBody.error;
+      }
+    } catch {
+      // Do not expose arbitrary Dropbox response bodies.
+    }
+    logger.warn({ status: response.status, reason }, "Dropbox authorization code exchange failed");
+    return { ok: false, reason };
+  }
+  const result = await response.json() as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
+  if (!result.access_token || !result.refresh_token) {
+    return { ok: false, reason: "dropbox_error" };
+  }
+  return {
+    ok: true,
+    accessToken: result.access_token,
+    refreshToken: result.refresh_token,
+    expiresIn: result.expires_in ?? 14_400,
+  };
+}
+
+export async function savePendingDropboxOAuth(pending: PendingDropboxOAuth): Promise<void> {
+  await saveEncryptedSetting(PENDING_OAUTH_SETTING_KEY, JSON.stringify(pending));
+}
+
+export async function consumePendingDropboxOAuth(state: string): Promise<PendingDropboxOAuth | null> {
+  const encrypted = await getEncryptedSetting(PENDING_OAUTH_SETTING_KEY);
+  await deleteEncryptedSetting(PENDING_OAUTH_SETTING_KEY);
+  if (!encrypted) return null;
+  try {
+    const pending = JSON.parse(encrypted) as PendingDropboxOAuth;
+    if (
+      pending.state !== state
+      || !pending.appKey
+      || !pending.appSecret
+      || !pending.redirectUri
+      || pending.expiresAt <= Date.now()
+    ) {
+      return null;
+    }
+    return pending;
+  } catch {
+    return null;
+  }
 }
 
 export async function getDropboxAccessToken(): Promise<string | null> {

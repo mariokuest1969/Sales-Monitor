@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, useGetOffeneRechnungen, useUpdateSumupApiKey, useUpdateDropboxCredentials, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
+import { useEffect, useState } from "react";
+import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, useGetOffeneRechnungen, useUpdateSumupApiKey, useStartDropboxOAuth, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -177,7 +177,6 @@ export default function Home() {
   const [dropboxAdminPassword, setDropboxAdminPassword] = useState("");
   const [dropboxAppKey, setDropboxAppKey] = useState("");
   const [dropboxAppSecret, setDropboxAppSecret] = useState("");
-  const [dropboxRefreshToken, setDropboxRefreshToken] = useState("");
   const [showDropboxSecrets, setShowDropboxSecrets] = useState(false);
   const [dropboxError, setDropboxError] = useState("");
   const [dropboxSuccess, setDropboxSuccess] = useState("");
@@ -241,7 +240,33 @@ export default function Home() {
   });
 
   const updateSumupApiKey = useUpdateSumupApiKey();
-  const updateDropboxCredentials = useUpdateDropboxCredentials();
+  const startDropboxOAuth = useStartDropboxOAuth();
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get("dropbox");
+    if (!result) return;
+    url.searchParams.delete("dropbox");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    setDropboxDialogOpen(true);
+    if (result === "success") {
+      setDropboxSuccess("Dropbox wurde erfolgreich verbunden.");
+      void queryClient.invalidateQueries({ queryKey: getGetUmsatzStatusQueryKey() });
+      return;
+    }
+    const messages: Record<string, string> = {
+      denied: "Die Dropbox-Freigabe wurde abgebrochen.",
+      "invalid-state": "Die Dropbox-Freigabe ist abgelaufen oder wurde bereits verwendet. Bitte erneut starten.",
+      "missing-code": "Dropbox hat keinen Autorisierungscode zurückgegeben. Bitte erneut versuchen.",
+      "invalid-client": "Dropbox erkennt App Key oder App Secret nicht.",
+      "token-error": "Dropbox konnte den Autorisierungscode nicht gegen einen Refresh Token tauschen.",
+      "account-error": "Das verbundene Dropbox-Konto konnte nicht geprüft werden.",
+      "write-access": "Die Dropbox-App besitzt keinen Schreibzugriff auf den Journal-Ordner.",
+      "server-error": "Die Dropbox-Verbindung konnte serverseitig nicht abgeschlossen werden.",
+      "dropbox-error": "Dropbox hat die Autorisierung abgelehnt.",
+    };
+    setDropboxError(messages[result] ?? "Die Dropbox-Verbindung konnte nicht abgeschlossen werden.");
+  }, [queryClient]);
 
   function resetApiKeyDialog() {
     setAdminPassword("");
@@ -280,38 +305,34 @@ export default function Home() {
     setDropboxAdminPassword("");
     setDropboxAppKey("");
     setDropboxAppSecret("");
-    setDropboxRefreshToken("");
     setShowDropboxSecrets(false);
     setDropboxError("");
     setDropboxSuccess("");
-    updateDropboxCredentials.reset();
+    startDropboxOAuth.reset();
   }
 
-  function submitDropboxCredentials(event: React.FormEvent<HTMLFormElement>) {
+  function submitDropboxOAuth(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setDropboxError("");
     setDropboxSuccess("");
-    updateDropboxCredentials.mutate(
+    startDropboxOAuth.mutate(
       {
         data: {
           adminPassword: dropboxAdminPassword,
           appKey: dropboxAppKey.trim(),
           appSecret: dropboxAppSecret.trim(),
-          refreshToken: dropboxRefreshToken.trim(),
         },
       },
       {
-        onSuccess: async (result) => {
+        onSuccess: (result) => {
           setDropboxAdminPassword("");
           setDropboxAppKey("");
           setDropboxAppSecret("");
-          setDropboxRefreshToken("");
-          setDropboxSuccess(`Verbunden mit ${result.displayName || "Dropbox"}.`);
-          await queryClient.invalidateQueries({ queryKey: getGetUmsatzStatusQueryKey() });
+          window.location.assign(result.authorizationUrl);
         },
         onError: (error) => {
           const message = (error as { data?: { error?: string } }).data?.error;
-          setDropboxError(message ?? "Die Dropbox-OAuth2-Verbindung konnte nicht erneuert werden.");
+          setDropboxError(message ?? "Die Dropbox-Autorisierung konnte nicht gestartet werden.");
         },
       },
     );
@@ -670,10 +691,10 @@ export default function Home() {
                   Dropbox OAuth2 erneuern
                 </DialogTitle>
                 <DialogDescription>
-                  App Key, App Secret und Refresh Token werden bei Dropbox geprüft und verschlüsselt gespeichert. Kurzlebige Access Tokens erneuert die App anschließend automatisch.
+                  App Key und App Secret werden geschützt übermittelt. Danach öffnet sich Dropbox zur einmaligen Freigabe; den Refresh Token erhält und speichert die App automatisch.
                 </DialogDescription>
               </DialogHeader>
-              <form onSubmit={submitDropboxCredentials} className="space-y-4">
+              <form onSubmit={submitDropboxOAuth} className="space-y-4">
                 <div className="space-y-2">
                   <label htmlFor="dropbox-admin-password" className="text-sm font-medium">Admin-Passwort</label>
                   <div className="relative">
@@ -683,7 +704,7 @@ export default function Home() {
                       autoComplete="current-password"
                       value={dropboxAdminPassword}
                       onChange={(event) => setDropboxAdminPassword(event.target.value)}
-                      disabled={updateDropboxCredentials.isPending}
+                      disabled={startDropboxOAuth.isPending}
                       required
                       className="pr-10"
                     />
@@ -705,7 +726,7 @@ export default function Home() {
                     autoComplete="off"
                     value={dropboxAppKey}
                     onChange={(event) => setDropboxAppKey(event.target.value)}
-                    disabled={updateDropboxCredentials.isPending}
+                    disabled={startDropboxOAuth.isPending}
                     minLength={3}
                     required
                     placeholder="App Key"
@@ -720,31 +741,16 @@ export default function Home() {
                     autoComplete="off"
                     value={dropboxAppSecret}
                     onChange={(event) => setDropboxAppSecret(event.target.value)}
-                    disabled={updateDropboxCredentials.isPending}
+                    disabled={startDropboxOAuth.isPending}
                     minLength={3}
                     required
                     placeholder="App Secret"
                     className="font-mono"
                   />
                 </div>
-                <div className="space-y-2">
-                  <label htmlFor="dropbox-refresh-token" className="text-sm font-medium">OAuth2 Refresh Token</label>
-                  <Input
-                    id="dropbox-refresh-token"
-                    type={showDropboxSecrets ? "text" : "password"}
-                    autoComplete="off"
-                    value={dropboxRefreshToken}
-                    onChange={(event) => setDropboxRefreshToken(event.target.value)}
-                    disabled={updateDropboxCredentials.isPending}
-                    minLength={10}
-                    required
-                    placeholder="Refresh Token"
-                    className="font-mono"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    App Key und App Secret stehen in den Einstellungen derselben Dropbox-App. Benötigt wird ein über den OAuth2-Ablauf mit Offline-Zugriff erzeugter Refresh Token – kein in der App Console erzeugter Access Token. Gespeicherte Werte werden niemals angezeigt.
-                  </p>
-                </div>
+                <p className="text-xs text-muted-foreground">
+                  App Key und App Secret stehen in den Einstellungen derselben Dropbox-App. In der Dropbox App Console muss als Redirect URI <span className="font-mono text-foreground">https://sales-monitor-live.replit.app/api/admin/dropbox-oauth/callback</span> eingetragen sein. Gespeicherte Werte werden niemals angezeigt.
+                </p>
                 {dropboxError && (
                   <div role="alert" className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
                     {dropboxError}
@@ -768,16 +774,15 @@ export default function Home() {
                     <button
                       type="submit"
                       disabled={
-                        updateDropboxCredentials.isPending
+                        startDropboxOAuth.isPending
                         || !dropboxAdminPassword
                         || dropboxAppKey.trim().length < 3
                         || dropboxAppSecret.trim().length < 3
-                        || dropboxRefreshToken.trim().length < 10
                       }
                       className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-400 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {updateDropboxCredentials.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                      {updateDropboxCredentials.isPending ? "Prüfe…" : "Prüfen und speichern"}
+                      {startDropboxOAuth.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                      {startDropboxOAuth.isPending ? "Öffne Dropbox…" : "Mit Dropbox verbinden"}
                     </button>
                   )}
                 </DialogFooter>

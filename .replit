@@ -27,3 +27,4 @@ channel = "stable-25_05"
 
 [userenv.shared]
 DROPBOX_JOURNAL_PATH = "/Apps/roc.Kasse/filialeKalit2017/rocJournalTemp.txt"
+PUBLIC_APP_URL = "https://sales-monitor-live.replit.app"

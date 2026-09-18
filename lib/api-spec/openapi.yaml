@@ -126,31 +126,54 @@ paths:
         "429":
           description: Zu viele fehlgeschlagene Versuche
 
-  /admin/dropbox-credentials:
-    put:
-      operationId: updateDropboxCredentials
+  /admin/dropbox-oauth/start:
+    post:
+      operationId: startDropboxOAuth
       tags: [umsatz]
-      summary: Dropbox-OAuth2-Zugang erneuern
-      description: Prüft App Key, App Secret und Refresh Token bei Dropbox und speichert sie anschließend verschlüsselt
+      summary: Dropbox-OAuth2-Verbindung starten
+      description: Prüft das Admin-Passwort und erstellt eine einmalige Dropbox-Autorisierungsadresse
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DropboxOAuthCredentialsUpdate"
+              $ref: "#/components/schemas/DropboxOAuthStart"
       responses:
         "200":
-          description: Dropbox-OAuth2-Zugang erfolgreich geprüft und gespeichert
+          description: Dropbox-Autorisierungsadresse erstellt
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DropboxOAuthCredentialsUpdateResult"
+                $ref: "#/components/schemas/DropboxOAuthStartResult"
         "400":
-          description: Ungültige Eingabe oder Dropbox-OAuth2-Zugangsdaten
+          description: Ungültige Eingabe oder fehlende Serverkonfiguration
         "401":
           description: Falsches Admin-Passwort
         "429":
           description: Zu viele fehlgeschlagene Versuche
+
+  /admin/dropbox-oauth/callback:
+    get:
+      operationId: finishDropboxOAuth
+      tags: [umsatz]
+      summary: Dropbox-OAuth2-Callback
+      description: Tauscht den einmaligen Dropbox-Code gegen einen Refresh Token und leitet zur App zurück
+      parameters:
+        - in: query
+          name: code
+          schema:
+            type: string
+        - in: query
+          name: state
+          schema:
+            type: string
+        - in: query
+          name: error
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Weiterleitung zur App mit Erfolg oder einem sicheren Fehlercode
 
   /umsatz/rechnungen:
     get:
@@ -466,9 +489,9 @@ components:
           type: string
           format: date-time
 
-    DropboxOAuthCredentialsUpdate:
+    DropboxOAuthStart:
       type: object
-      required: [adminPassword, appKey, appSecret, refreshToken]
+      required: [adminPassword, appKey, appSecret]
       properties:
         adminPassword:
           type: string
@@ -482,24 +505,17 @@ components:
           type: string
           minLength: 3
           maxLength: 512
-        refreshToken:
-          type: string
-          minLength: 10
-          maxLength: 2000
 
-    DropboxOAuthCredentialsUpdateResult:
+    DropboxOAuthStartResult:
       type: object
-      required: [success, connected, displayName, updatedAt]
+      required: [authorizationUrl, redirectUri]
       properties:
-        success:
-          type: boolean
-        connected:
-          type: boolean
-        displayName:
+        authorizationUrl:
           type: string
-        updatedAt:
+          format: uri
+        redirectUri:
           type: string
-          format: date-time
+          format: uri
 
     UmsatzStatus:
       type: object
