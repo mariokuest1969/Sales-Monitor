@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { exchangeDropboxRefreshToken } from "../src/lib/dropboxCredentials";
+import {
+  exchangeDropboxRefreshToken,
+  exchangeDropboxRefreshTokenDetailed,
+} from "../src/lib/dropboxCredentials";
 
 test("exchanges Dropbox refresh credentials without exposing them in the URL", async () => {
   const originalFetch = globalThis.fetch;
@@ -38,7 +41,7 @@ test("exchanges Dropbox refresh credentials without exposing them in the URL", a
 
 test("returns null when Dropbox rejects the refresh credentials", async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response("invalid_grant", { status: 400 });
+  globalThis.fetch = async () => Response.json({ error: "invalid_grant" }, { status: 400 });
 
   try {
     assert.equal(
@@ -48,6 +51,14 @@ test("returns null when Dropbox rejects the refresh credentials", async () => {
         refreshToken: "invalid-refresh-token",
       }),
       null,
+    );
+    assert.deepEqual(
+      await exchangeDropboxRefreshTokenDetailed({
+        appKey: "invalid-key",
+        appSecret: "invalid-secret",
+        refreshToken: "invalid-refresh-token",
+      }),
+      { ok: false, reason: "invalid_grant" },
     );
   } finally {
     globalThis.fetch = originalFetch;

@@ -19,6 +19,16 @@ export interface DropboxOAuthCredentials {
   refreshToken: string;
 }
 
+export type DropboxOAuthFailureReason =
+  | "invalid_client"
+  | "invalid_grant"
+  | "unsupported_grant_type"
+  | "dropbox_error";
+
+export type DropboxOAuthExchangeResult =
+  | { ok: true; accessToken: string; expiresIn: number }
+  | { ok: false; reason: DropboxOAuthFailureReason };
+
 function appFolderRelativePath(dropboxPath: string): string | null {
   const match = dropboxPath.match(/^\/Apps\/[^/]+(\/.*)$/i);
   return match?.[1] ?? null;
@@ -68,9 +78,9 @@ async function getDropboxOAuthCredentials(): Promise<DropboxOAuthCredentials | n
   }
 }
 
-export async function exchangeDropboxRefreshToken(
+export async function exchangeDropboxRefreshTokenDetailed(
   credentials: DropboxOAuthCredentials,
-): Promise<{ accessToken: string; expiresIn: number } | null> {
+): Promise<DropboxOAuthExchangeResult> {
   const body = new URLSearchParams({
     grant_type: "refresh_token",
     refresh_token: credentials.refreshToken,
@@ -84,17 +94,42 @@ export async function exchangeDropboxRefreshToken(
     body,
   });
   if (!response.ok) {
-    logger.warn({ status: response.status }, "Dropbox OAuth refresh failed");
-    return null;
+    let reason: DropboxOAuthFailureReason = "dropbox_error";
+    try {
+      const errorBody = await response.json() as { error?: unknown };
+      if (
+        errorBody.error === "invalid_client"
+        || errorBody.error === "invalid_grant"
+        || errorBody.error === "unsupported_grant_type"
+      ) {
+        reason = errorBody.error;
+      }
+    } catch {
+      // Dropbox may return a non-JSON error page; do not expose its body.
+    }
+    logger.warn({ status: response.status, reason }, "Dropbox OAuth refresh failed");
+    return { ok: false, reason };
   }
   const result = await response.json() as {
     access_token?: string;
     expires_in?: number;
   };
-  if (!result.access_token) return null;
+  if (!result.access_token) return { ok: false, reason: "dropbox_error" };
   return {
+    ok: true,
     accessToken: result.access_token,
     expiresIn: result.expires_in ?? 14_400,
+  };
+}
+
+export async function exchangeDropboxRefreshToken(
+  credentials: DropboxOAuthCredentials,
+): Promise<{ accessToken: string; expiresIn: number } | null> {
+  const result = await exchangeDropboxRefreshTokenDetailed(credentials);
+  if (!result.ok) return null;
+  return {
+    accessToken: result.accessToken,
+    expiresIn: result.expiresIn,
   };
 }
 

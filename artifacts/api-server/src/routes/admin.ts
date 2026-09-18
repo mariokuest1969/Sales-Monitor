@@ -4,7 +4,7 @@ import {
   UpdateDropboxCredentialsResponse,
 } from "@workspace/api-zod";
 import {
-  exchangeDropboxRefreshToken,
+  exchangeDropboxRefreshTokenDetailed,
   saveDropboxOAuthCredentials,
   verifyDropboxAccessToken,
   verifyDropboxWriteAccess,
@@ -45,9 +45,16 @@ router.put("/admin/dropbox-credentials", async (req, res): Promise<void> => {
       appSecret: parsed.data.appSecret.trim(),
       refreshToken: parsed.data.refreshToken.trim(),
     };
-    const refreshed = await exchangeDropboxRefreshToken(credentials);
-    if (!refreshed) {
-      res.status(400).json({ error: "App Key, App Secret oder OAuth2 Refresh Token wurden von Dropbox abgelehnt." });
+    const refreshed = await exchangeDropboxRefreshTokenDetailed(credentials);
+    if (!refreshed.ok) {
+      const error = refreshed.reason === "invalid_client"
+        ? "Dropbox erkennt App Key oder App Secret nicht. Bitte beide Werte aus den Einstellungen derselben Dropbox-App kopieren."
+        : refreshed.reason === "invalid_grant"
+          ? "Dropbox lehnt den Refresh Token ab. Ein in der App Console erzeugter Access Token ist kein Refresh Token. Bitte einen OAuth2 Refresh Token derselben Dropbox-App verwenden."
+          : refreshed.reason === "unsupported_grant_type"
+            ? "Dropbox unterstützt diesen Token-Typ nicht. Benötigt wird ein OAuth2 Refresh Token mit Offline-Zugriff."
+            : "Dropbox konnte die OAuth2-Zugangsdaten nicht verarbeiten. Bitte App Key, App Secret und Refresh Token prüfen.";
+      res.status(400).json({ error });
       return;
     }
     const account = await verifyDropboxAccessToken(refreshed.accessToken);

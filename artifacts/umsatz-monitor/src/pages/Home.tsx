@@ -742,7 +742,7 @@ export default function Home() {
                     className="font-mono"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Gespeicherte Zugangsdaten werden aus Sicherheitsgründen niemals angezeigt.
+                    App Key und App Secret stehen in den Einstellungen derselben Dropbox-App. Benötigt wird ein über den OAuth2-Ablauf mit Offline-Zugriff erzeugter Refresh Token – kein in der App Console erzeugter Access Token. Gespeicherte Werte werden niemals angezeigt.
                   </p>
                 </div>
                 {dropboxError && (
