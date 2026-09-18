@@ -21,8 +21,8 @@ import type {
 
 import type {
   Bonpos,
-  DropboxTokenUpdate,
-  DropboxTokenUpdateResult,
+  DropboxOAuthCredentialsUpdate,
+  DropboxOAuthCredentialsUpdateResult,
   GetSumupLogin200,
   HealthStatus,
   OffeneRechnung,
@@ -598,37 +598,37 @@ export const useUpdateSumupApiKey = <TError = ErrorType<void>,
       return useMutation(getUpdateSumupApiKeyMutationOptions(options));
     }
 
-export const getUpdateDropboxTokenUrl = () => {
+export const getUpdateDropboxCredentialsUrl = () => {
 
 
 
 
-  return `/api/admin/dropbox-token`
+  return `/api/admin/dropbox-credentials`
 }
 
 /**
- * Prüft das Admin-Passwort und den neuen Token bei Dropbox, bevor dieser verschlüsselt gespeichert wird
- * @summary Dropbox-Token erneuern
+ * Prüft App Key, App Secret und Refresh Token bei Dropbox und speichert sie anschließend verschlüsselt
+ * @summary Dropbox-OAuth2-Zugang erneuern
  */
-export const updateDropboxToken = async (dropboxTokenUpdate: DropboxTokenUpdate, options?: RequestInit): Promise<DropboxTokenUpdateResult> => {
+export const updateDropboxCredentials = async (dropboxOAuthCredentialsUpdate: DropboxOAuthCredentialsUpdate, options?: RequestInit): Promise<DropboxOAuthCredentialsUpdateResult> => {
 
-  return customFetch<DropboxTokenUpdateResult>(getUpdateDropboxTokenUrl(),
+  return customFetch<DropboxOAuthCredentialsUpdateResult>(getUpdateDropboxCredentialsUrl(),
   {
     ...options,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(dropboxTokenUpdate)
+    body: JSON.stringify(dropboxOAuthCredentialsUpdate)
   }
 );}
 
 
 
 
-export const getUpdateDropboxTokenMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDropboxToken>>, TError,{data: BodyType<DropboxTokenUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateDropboxToken>>, TError,{data: BodyType<DropboxTokenUpdate>}, TContext> => {
+export const getUpdateDropboxCredentialsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDropboxCredentials>>, TError,{data: BodyType<DropboxOAuthCredentialsUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDropboxCredentials>>, TError,{data: BodyType<DropboxOAuthCredentialsUpdate>}, TContext> => {
 
-const mutationKey = ['updateDropboxToken'];
+const mutationKey = ['updateDropboxCredentials'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -638,10 +638,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDropboxToken>>, {data: BodyType<DropboxTokenUpdate>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDropboxCredentials>>, {data: BodyType<DropboxOAuthCredentialsUpdate>}> = (props) => {
           const {data} = props ?? {};
 
-          return  updateDropboxToken(data,requestOptions)
+          return  updateDropboxCredentials(data,requestOptions)
         }
 
 
@@ -651,22 +651,22 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type UpdateDropboxTokenMutationResult = NonNullable<Awaited<ReturnType<typeof updateDropboxToken>>>
-    export type UpdateDropboxTokenMutationBody = BodyType<DropboxTokenUpdate>
-    export type UpdateDropboxTokenMutationError = ErrorType<void>
+    export type UpdateDropboxCredentialsMutationResult = NonNullable<Awaited<ReturnType<typeof updateDropboxCredentials>>>
+    export type UpdateDropboxCredentialsMutationBody = BodyType<DropboxOAuthCredentialsUpdate>
+    export type UpdateDropboxCredentialsMutationError = ErrorType<void>
 
     /**
- * @summary Dropbox-Token erneuern
+ * @summary Dropbox-OAuth2-Zugang erneuern
  */
-export const useUpdateDropboxToken = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDropboxToken>>, TError,{data: BodyType<DropboxTokenUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useUpdateDropboxCredentials = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDropboxCredentials>>, TError,{data: BodyType<DropboxOAuthCredentialsUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
-        Awaited<ReturnType<typeof updateDropboxToken>>,
+        Awaited<ReturnType<typeof updateDropboxCredentials>>,
         TError,
-        {data: BodyType<DropboxTokenUpdate>},
+        {data: BodyType<DropboxOAuthCredentialsUpdate>},
         TContext
       > => {
-      return useMutation(getUpdateDropboxTokenMutationOptions(options));
+      return useMutation(getUpdateDropboxCredentialsMutationOptions(options));
     }
 
 export const getGetRechnungenUrl = () => {

@@ -6,7 +6,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const testsDir = path.dirname(fileURLToPath(import.meta.url));
-const outputFile = path.join(testsDir, ".dailyArchive.test.mjs");
+const testFiles = [
+  "dailyArchive.test.ts",
+  "dropboxCredentials.test.ts",
+];
+const outputFiles = testFiles.map((file) => path.join(testsDir, `.${file.replace(/\.ts$/, ".cjs")}`));
 const sourceFixture = path.join(testsDir, "dailyArchive.fixture.txt");
 const cacheFile = path.join(os.tmpdir(), "rocJournalTemp_dropbox.txt");
 const dropboxPath = path.join(os.tmpdir(), "umsatz-monitor-test", "journal.txt");
@@ -15,24 +19,29 @@ fs.mkdirSync(path.dirname(dropboxPath), { recursive: true });
 fs.copyFileSync(sourceFixture, cacheFile);
 process.env["NODE_ENV"] = "production";
 process.env["DROPBOX_JOURNAL_PATH"] = dropboxPath;
+process.env["DISABLE_STORED_APP_SETTINGS"] = "1";
 delete process.env["SUMUP_API_KEY"];
 
-await build({
-  entryPoints: [path.join(testsDir, "dailyArchive.test.ts")],
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  outfile: outputFile,
-  sourcemap: "inline",
-  external: ["@replit/connectors-sdk", "express", "pino", "pino-pretty"],
-});
+for (let index = 0; index < testFiles.length; index++) {
+  await build({
+    entryPoints: [path.join(testsDir, testFiles[index])],
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    outfile: outputFiles[index],
+    sourcemap: "inline",
+    external: ["@replit/connectors-sdk", "express", "pino", "pino-pretty"],
+  });
+}
 
-const result = spawnSync(process.execPath, ["--test", outputFile], {
+const result = spawnSync(process.execPath, ["--test", ...outputFiles], {
   stdio: "inherit",
   env: process.env,
 });
 
-fs.rmSync(outputFile, { force: true });
+for (const outputFile of outputFiles) {
+  fs.rmSync(outputFile, { force: true });
+}
 fs.rmSync(cacheFile, { force: true });
 fs.rmSync(path.dirname(dropboxPath), { recursive: true, force: true });
 process.exitCode = result.status ?? 1;

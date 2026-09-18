@@ -4,9 +4,20 @@ import {
   saveEncryptedSetting,
 } from "./sumupCredentials";
 import path from "path";
+import { createHash } from "crypto";
+import { logger } from "./logger";
 
-const SETTING_KEY = "dropbox_access_token";
+const CREDENTIALS_SETTING_KEY = "dropbox_oauth_credentials";
+const LEGACY_TOKEN_SETTING_KEY = "dropbox_access_token";
 let preferredPathMode: "full" | "app-folder" | null = null;
+let cachedAccessToken: { token: string; expiresAt: number; credentialsHash: string } | null = null;
+let refreshUnavailableUntil = 0;
+
+export interface DropboxOAuthCredentials {
+  appKey: string;
+  appSecret: string;
+  refreshToken: string;
+}
 
 function appFolderRelativePath(dropboxPath: string): string | null {
   const match = dropboxPath.match(/^\/Apps\/[^/]+(\/.*)$/i);
@@ -31,16 +42,103 @@ export interface DropboxAccount {
   email: string;
 }
 
+function credentialsHash(credentials: DropboxOAuthCredentials): string {
+  return createHash("sha256")
+    .update(`${credentials.appKey}\0${credentials.appSecret}\0${credentials.refreshToken}`)
+    .digest("hex");
+}
+
+async function getDropboxOAuthCredentials(): Promise<DropboxOAuthCredentials | null> {
+  const encrypted = await getEncryptedSetting(CREDENTIALS_SETTING_KEY);
+  if (!encrypted) return null;
+  try {
+    const parsed = JSON.parse(encrypted) as Partial<DropboxOAuthCredentials>;
+    if (!parsed.appKey || !parsed.appSecret || !parsed.refreshToken) {
+      throw new Error("Incomplete Dropbox OAuth credentials");
+    }
+    return {
+      appKey: parsed.appKey,
+      appSecret: parsed.appSecret,
+      refreshToken: parsed.refreshToken,
+    };
+  } catch (err) {
+    logger.warn({ err }, "Stored Dropbox OAuth credentials are invalid");
+    await deleteEncryptedSetting(CREDENTIALS_SETTING_KEY);
+    return null;
+  }
+}
+
+export async function exchangeDropboxRefreshToken(
+  credentials: DropboxOAuthCredentials,
+): Promise<{ accessToken: string; expiresIn: number } | null> {
+  const body = new URLSearchParams({
+    grant_type: "refresh_token",
+    refresh_token: credentials.refreshToken,
+  });
+  const response = await fetch("https://api.dropboxapi.com/oauth2/token", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${credentials.appKey}:${credentials.appSecret}`).toString("base64")}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body,
+  });
+  if (!response.ok) {
+    logger.warn({ status: response.status }, "Dropbox OAuth refresh failed");
+    return null;
+  }
+  const result = await response.json() as {
+    access_token?: string;
+    expires_in?: number;
+  };
+  if (!result.access_token) return null;
+  return {
+    accessToken: result.access_token,
+    expiresIn: result.expires_in ?? 14_400,
+  };
+}
+
 export async function getDropboxAccessToken(): Promise<string | null> {
-  return getEncryptedSetting(SETTING_KEY);
+  const credentials = await getDropboxOAuthCredentials();
+  if (!credentials) return null;
+  const hash = credentialsHash(credentials);
+  if (
+    cachedAccessToken
+    && cachedAccessToken.credentialsHash === hash
+    && cachedAccessToken.expiresAt > Date.now() + 60_000
+  ) {
+    return cachedAccessToken.token;
+  }
+  if (refreshUnavailableUntil > Date.now()) return null;
+  const refreshed = await exchangeDropboxRefreshToken(credentials);
+  if (!refreshed) {
+    refreshUnavailableUntil = Date.now() + 60_000;
+    return null;
+  }
+  cachedAccessToken = {
+    token: refreshed.accessToken,
+    expiresAt: Date.now() + refreshed.expiresIn * 1000,
+    credentialsHash: hash,
+  };
+  refreshUnavailableUntil = 0;
+  return refreshed.accessToken;
 }
 
-export async function saveDropboxAccessToken(token: string): Promise<Date> {
-  return saveEncryptedSetting(SETTING_KEY, token);
+export function invalidateDropboxAccessToken(): void {
+  cachedAccessToken = null;
 }
 
-export async function clearDropboxAccessToken(): Promise<void> {
-  await deleteEncryptedSetting(SETTING_KEY);
+export async function saveDropboxOAuthCredentials(
+  credentials: DropboxOAuthCredentials,
+): Promise<Date> {
+  const updatedAt = await saveEncryptedSetting(
+    CREDENTIALS_SETTING_KEY,
+    JSON.stringify(credentials),
+  );
+  await deleteEncryptedSetting(LEGACY_TOKEN_SETTING_KEY);
+  cachedAccessToken = null;
+  refreshUnavailableUntil = 0;
+  return updatedAt;
 }
 
 export async function verifyDropboxAccessToken(token: string): Promise<DropboxAccount | null> {

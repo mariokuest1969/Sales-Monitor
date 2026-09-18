@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface DropboxTokenUpdateResult {
+export interface DropboxOAuthCredentialsUpdateResult {
   success: boolean;
   connected: boolean;
   displayName: string;

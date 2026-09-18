@@ -7,8 +7,8 @@
  */
 
 export * from './bonpos';
-export * from './dropboxTokenUpdate';
-export * from './dropboxTokenUpdateResult';
+export * from './dropboxOAuthCredentialsUpdate';
+export * from './dropboxOAuthCredentialsUpdateResult';
 export * from './getSumupLogin200';
 export * from './healthStatus';
 export * from './offeneRechnung';

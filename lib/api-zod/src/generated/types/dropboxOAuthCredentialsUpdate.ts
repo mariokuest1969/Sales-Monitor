@@ -6,15 +6,25 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface DropboxTokenUpdate {
+export interface DropboxOAuthCredentialsUpdate {
   /**
      * @minLength 1
      * @maxLength 256
      */
   adminPassword: string;
   /**
-     * @minLength 20
+     * @minLength 3
+     * @maxLength 256
+     */
+  appKey: string;
+  /**
+     * @minLength 3
+     * @maxLength 512
+     */
+  appSecret: string;
+  /**
+     * @minLength 10
      * @maxLength 2000
      */
-  token: string;
+  refreshToken: string;
 }

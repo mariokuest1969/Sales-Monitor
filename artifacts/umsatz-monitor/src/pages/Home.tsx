@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, useGetOffeneRechnungen, useUpdateSumupApiKey, useUpdateDropboxToken, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
+import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, useGetOffeneRechnungen, useUpdateSumupApiKey, useUpdateDropboxCredentials, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -175,7 +175,9 @@ export default function Home() {
   const [apiKeySuccess, setApiKeySuccess] = useState("");
   const [dropboxDialogOpen, setDropboxDialogOpen] = useState(false);
   const [dropboxAdminPassword, setDropboxAdminPassword] = useState("");
-  const [dropboxToken, setDropboxToken] = useState("");
+  const [dropboxAppKey, setDropboxAppKey] = useState("");
+  const [dropboxAppSecret, setDropboxAppSecret] = useState("");
+  const [dropboxRefreshToken, setDropboxRefreshToken] = useState("");
   const [showDropboxSecrets, setShowDropboxSecrets] = useState(false);
   const [dropboxError, setDropboxError] = useState("");
   const [dropboxSuccess, setDropboxSuccess] = useState("");
@@ -239,7 +241,7 @@ export default function Home() {
   });
 
   const updateSumupApiKey = useUpdateSumupApiKey();
-  const updateDropboxToken = useUpdateDropboxToken();
+  const updateDropboxCredentials = useUpdateDropboxCredentials();
 
   function resetApiKeyDialog() {
     setAdminPassword("");
@@ -276,29 +278,40 @@ export default function Home() {
 
   function resetDropboxDialog() {
     setDropboxAdminPassword("");
-    setDropboxToken("");
+    setDropboxAppKey("");
+    setDropboxAppSecret("");
+    setDropboxRefreshToken("");
     setShowDropboxSecrets(false);
     setDropboxError("");
     setDropboxSuccess("");
-    updateDropboxToken.reset();
+    updateDropboxCredentials.reset();
   }
 
-  function submitDropboxToken(event: React.FormEvent<HTMLFormElement>) {
+  function submitDropboxCredentials(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setDropboxError("");
     setDropboxSuccess("");
-    updateDropboxToken.mutate(
-      { data: { adminPassword: dropboxAdminPassword, token: dropboxToken.trim() } },
+    updateDropboxCredentials.mutate(
+      {
+        data: {
+          adminPassword: dropboxAdminPassword,
+          appKey: dropboxAppKey.trim(),
+          appSecret: dropboxAppSecret.trim(),
+          refreshToken: dropboxRefreshToken.trim(),
+        },
+      },
       {
         onSuccess: async (result) => {
           setDropboxAdminPassword("");
-          setDropboxToken("");
+          setDropboxAppKey("");
+          setDropboxAppSecret("");
+          setDropboxRefreshToken("");
           setDropboxSuccess(`Verbunden mit ${result.displayName || "Dropbox"}.`);
           await queryClient.invalidateQueries({ queryKey: getGetUmsatzStatusQueryKey() });
         },
         onError: (error) => {
           const message = (error as { data?: { error?: string } }).data?.error;
-          setDropboxError(message ?? "Der Dropbox-Token konnte nicht erneuert werden.");
+          setDropboxError(message ?? "Die Dropbox-OAuth2-Verbindung konnte nicht erneuert werden.");
         },
       },
     );
@@ -648,19 +661,19 @@ export default function Home() {
               className="flex items-center gap-2 text-sm font-medium text-foreground/80 hover:text-foreground bg-muted/20 hover:bg-muted/40 border border-border/50 px-3 py-1.5 rounded-md transition-colors"
             >
               <KeyRound className="w-4 h-4" />
-              Dropbox-Token
+              Dropbox OAuth2
             </button>
             <DialogContent className="border-border bg-card sm:max-w-md">
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <KeyRound className="h-5 w-5 text-blue-400" />
-                  Dropbox-Token erneuern
+                  Dropbox OAuth2 erneuern
                 </DialogTitle>
                 <DialogDescription>
-                  Der Token wird bei Dropbox geprüft und muss Schreibzugriff auf den Journal-Ordner besitzen. Kurzlebige Access-Tokens müssen nach Ablauf ersetzt werden.
+                  App Key, App Secret und Refresh Token werden bei Dropbox geprüft und verschlüsselt gespeichert. Kurzlebige Access Tokens erneuert die App anschließend automatisch.
                 </DialogDescription>
               </DialogHeader>
-              <form onSubmit={submitDropboxToken} className="space-y-4">
+              <form onSubmit={submitDropboxCredentials} className="space-y-4">
                 <div className="space-y-2">
                   <label htmlFor="dropbox-admin-password" className="text-sm font-medium">Admin-Passwort</label>
                   <div className="relative">
@@ -670,7 +683,7 @@ export default function Home() {
                       autoComplete="current-password"
                       value={dropboxAdminPassword}
                       onChange={(event) => setDropboxAdminPassword(event.target.value)}
-                      disabled={updateDropboxToken.isPending}
+                      disabled={updateDropboxCredentials.isPending}
                       required
                       className="pr-10"
                     />
@@ -685,21 +698,51 @@ export default function Home() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label htmlFor="dropbox-token" className="text-sm font-medium">Neuer Dropbox-Token</label>
+                  <label htmlFor="dropbox-app-key" className="text-sm font-medium">Dropbox App Key</label>
                   <Input
-                    id="dropbox-token"
+                    id="dropbox-app-key"
                     type={showDropboxSecrets ? "text" : "password"}
                     autoComplete="off"
-                    value={dropboxToken}
-                    onChange={(event) => setDropboxToken(event.target.value)}
-                    disabled={updateDropboxToken.isPending}
-                    minLength={20}
+                    value={dropboxAppKey}
+                    onChange={(event) => setDropboxAppKey(event.target.value)}
+                    disabled={updateDropboxCredentials.isPending}
+                    minLength={3}
                     required
-                    placeholder="sl.…"
+                    placeholder="App Key"
+                    className="font-mono"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor="dropbox-app-secret" className="text-sm font-medium">Dropbox App Secret</label>
+                  <Input
+                    id="dropbox-app-secret"
+                    type={showDropboxSecrets ? "text" : "password"}
+                    autoComplete="off"
+                    value={dropboxAppSecret}
+                    onChange={(event) => setDropboxAppSecret(event.target.value)}
+                    disabled={updateDropboxCredentials.isPending}
+                    minLength={3}
+                    required
+                    placeholder="App Secret"
+                    className="font-mono"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor="dropbox-refresh-token" className="text-sm font-medium">OAuth2 Refresh Token</label>
+                  <Input
+                    id="dropbox-refresh-token"
+                    type={showDropboxSecrets ? "text" : "password"}
+                    autoComplete="off"
+                    value={dropboxRefreshToken}
+                    onChange={(event) => setDropboxRefreshToken(event.target.value)}
+                    disabled={updateDropboxCredentials.isPending}
+                    minLength={10}
+                    required
+                    placeholder="Refresh Token"
                     className="font-mono"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Der vorhandene Token wird aus Sicherheitsgründen nicht angezeigt.
+                    Gespeicherte Zugangsdaten werden aus Sicherheitsgründen niemals angezeigt.
                   </p>
                 </div>
                 {dropboxError && (
@@ -724,11 +767,17 @@ export default function Home() {
                   {!dropboxSuccess && (
                     <button
                       type="submit"
-                      disabled={updateDropboxToken.isPending || !dropboxAdminPassword || dropboxToken.trim().length < 20}
+                      disabled={
+                        updateDropboxCredentials.isPending
+                        || !dropboxAdminPassword
+                        || dropboxAppKey.trim().length < 3
+                        || dropboxAppSecret.trim().length < 3
+                        || dropboxRefreshToken.trim().length < 10
+                      }
                       className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-400 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {updateDropboxToken.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                      {updateDropboxToken.isPending ? "Prüfe…" : "Prüfen und speichern"}
+                      {updateDropboxCredentials.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                      {updateDropboxCredentials.isPending ? "Prüfe…" : "Prüfen und speichern"}
                     </button>
                   )}
                 </DialogFooter>

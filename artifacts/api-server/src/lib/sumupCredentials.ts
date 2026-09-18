@@ -55,13 +55,29 @@ export function isAdminPasswordValid(candidate: string): boolean {
 }
 
 export async function getEncryptedSetting(settingKey: string, fallback: string | null = null): Promise<string | null> {
+  if (process.env["DISABLE_STORED_APP_SETTINGS"] === "1") return fallback;
   try {
     const [setting] = await db
       .select({ encryptedValue: appSettingsTable.encryptedValue })
       .from(appSettingsTable)
       .where(eq(appSettingsTable.key, settingKey))
       .limit(1);
-    if (setting) return decrypt(setting.encryptedValue);
+    if (setting) {
+      try {
+        return decrypt(setting.encryptedValue);
+      } catch (err) {
+        if (!process.env["SESSION_SECRET"]) {
+          logger.error({ err, settingKey }, "Could not decrypt application setting because SESSION_SECRET is missing");
+          return fallback;
+        }
+        await db.delete(appSettingsTable).where(eq(appSettingsTable.key, settingKey));
+        logger.warn(
+          { settingKey },
+          "Removed application setting that could no longer be decrypted",
+        );
+        return fallback;
+      }
+    }
   } catch (err) {
     logger.error({ err, settingKey }, "Could not read encrypted application setting");
   }

@@ -7,9 +7,9 @@ import os from "os";
 import path from "path";
 import { logger } from "./logger";
 import {
-  clearDropboxAccessToken,
   getDropboxAccessToken,
   getManualDropboxPathCandidates,
+  invalidateDropboxAccessToken,
   rememberManualDropboxPath,
 } from "./dropboxCredentials";
 
@@ -60,10 +60,10 @@ export async function syncDropboxJournalOnce(): Promise<boolean> {
     }
 
     if (accessToken && (linkRes.status === 401 || linkRes.status === 409)) {
-      await clearDropboxAccessToken();
+      if (linkRes.status === 401) invalidateDropboxAccessToken();
       logger.warn(
         { status: linkRes.status },
-        "Unusable manual Dropbox token removed; using managed Dropbox connection",
+        "Manual Dropbox OAuth request failed; using managed Dropbox connection",
       );
       linkRes = await new ReplitConnectors().proxy("dropbox", "/2/files/get_temporary_link", {
         method: "POST",

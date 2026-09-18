@@ -1,9 +1,9 @@
 import https from "https";
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import {
-  clearDropboxAccessToken,
   getDropboxAccessToken,
   getManualDropboxPathCandidates,
+  invalidateDropboxAccessToken,
   rememberManualDropboxPath,
 } from "./dropboxCredentials";
 import { logger } from "./logger";
@@ -65,10 +65,10 @@ export async function uploadBufferToDropbox(destinationPath: string, content: Bu
       return;
     }
     if (response.status === 401 || response.status === 409) {
-      await clearDropboxAccessToken();
+      if (response.status === 401) invalidateDropboxAccessToken();
       logger.warn(
         { status: response.status },
-        "Unusable manual Dropbox token removed; using managed Dropbox connection",
+        "Manual Dropbox OAuth upload failed; using managed Dropbox connection",
       );
     } else {
       throw new Error(`Dropbox direct upload failed (${response.status}): ${await response.text()}`);

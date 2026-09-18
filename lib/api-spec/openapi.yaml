@@ -126,27 +126,27 @@ paths:
         "429":
           description: Zu viele fehlgeschlagene Versuche
 
-  /admin/dropbox-token:
+  /admin/dropbox-credentials:
     put:
-      operationId: updateDropboxToken
+      operationId: updateDropboxCredentials
       tags: [umsatz]
-      summary: Dropbox-Token erneuern
-      description: Prüft das Admin-Passwort und den neuen Token bei Dropbox, bevor dieser verschlüsselt gespeichert wird
+      summary: Dropbox-OAuth2-Zugang erneuern
+      description: Prüft App Key, App Secret und Refresh Token bei Dropbox und speichert sie anschließend verschlüsselt
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DropboxTokenUpdate"
+              $ref: "#/components/schemas/DropboxOAuthCredentialsUpdate"
       responses:
         "200":
-          description: Dropbox-Token erfolgreich geprüft und gespeichert
+          description: Dropbox-OAuth2-Zugang erfolgreich geprüft und gespeichert
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DropboxTokenUpdateResult"
+                $ref: "#/components/schemas/DropboxOAuthCredentialsUpdateResult"
         "400":
-          description: Ungültige Eingabe oder Dropbox-Token
+          description: Ungültige Eingabe oder Dropbox-OAuth2-Zugangsdaten
         "401":
           description: Falsches Admin-Passwort
         "429":
@@ -466,20 +466,28 @@ components:
           type: string
           format: date-time
 
-    DropboxTokenUpdate:
+    DropboxOAuthCredentialsUpdate:
       type: object
-      required: [adminPassword, token]
+      required: [adminPassword, appKey, appSecret, refreshToken]
       properties:
         adminPassword:
           type: string
           minLength: 1
           maxLength: 256
-        token:
+        appKey:
           type: string
-          minLength: 20
+          minLength: 3
+          maxLength: 256
+        appSecret:
+          type: string
+          minLength: 3
+          maxLength: 512
+        refreshToken:
+          type: string
+          minLength: 10
           maxLength: 2000
 
-    DropboxTokenUpdateResult:
+    DropboxOAuthCredentialsUpdateResult:
       type: object
       required: [success, connected, displayName, updatedAt]
       properties:

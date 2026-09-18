@@ -127,22 +127,30 @@ export const UpdateSumupApiKeyResponse = zod.object({
 
 
 /**
- * Prüft das Admin-Passwort und den neuen Token bei Dropbox, bevor dieser verschlüsselt gespeichert wird
- * @summary Dropbox-Token erneuern
+ * Prüft App Key, App Secret und Refresh Token bei Dropbox und speichert sie anschließend verschlüsselt
+ * @summary Dropbox-OAuth2-Zugang erneuern
  */
-export const updateDropboxTokenBodyAdminPasswordMax = 256;
+export const updateDropboxCredentialsBodyAdminPasswordMax = 256;
 
-export const updateDropboxTokenBodyTokenMin = 20;
-export const updateDropboxTokenBodyTokenMax = 2000;
+export const updateDropboxCredentialsBodyAppKeyMin = 3;
+export const updateDropboxCredentialsBodyAppKeyMax = 256;
+
+export const updateDropboxCredentialsBodyAppSecretMin = 3;
+export const updateDropboxCredentialsBodyAppSecretMax = 512;
+
+export const updateDropboxCredentialsBodyRefreshTokenMin = 10;
+export const updateDropboxCredentialsBodyRefreshTokenMax = 2000;
 
 
 
-export const UpdateDropboxTokenBody = zod.object({
-  "adminPassword": zod.string().min(1).max(updateDropboxTokenBodyAdminPasswordMax),
-  "token": zod.string().min(updateDropboxTokenBodyTokenMin).max(updateDropboxTokenBodyTokenMax)
+export const UpdateDropboxCredentialsBody = zod.object({
+  "adminPassword": zod.string().min(1).max(updateDropboxCredentialsBodyAdminPasswordMax),
+  "appKey": zod.string().min(updateDropboxCredentialsBodyAppKeyMin).max(updateDropboxCredentialsBodyAppKeyMax),
+  "appSecret": zod.string().min(updateDropboxCredentialsBodyAppSecretMin).max(updateDropboxCredentialsBodyAppSecretMax),
+  "refreshToken": zod.string().min(updateDropboxCredentialsBodyRefreshTokenMin).max(updateDropboxCredentialsBodyRefreshTokenMax)
 })
 
-export const UpdateDropboxTokenResponse = zod.object({
+export const UpdateDropboxCredentialsResponse = zod.object({
   "success": zod.boolean(),
   "connected": zod.boolean(),
   "displayName": zod.string(),
