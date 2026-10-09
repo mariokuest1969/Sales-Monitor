@@ -10,6 +10,9 @@
   "include": ["src"],
   "references": [
     {
+      "path": "../../lib/umsatz-reporting"
+    },
+    {
       "path": "../../lib/db"
     },
     {

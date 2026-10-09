@@ -1,4 +1,5 @@
 import path from "path";
+import { revenueCsvRows } from "@workspace/umsatz-reporting";
 import {
   parseBonpos,
   parseOffeneRechnungen,
@@ -185,7 +186,7 @@ async function buildArchiveFiles(now: Date): Promise<ArchiveFile[]> {
     summaryRows.push(["Gutscheine eingelöst", decimal(summary.umsatzfrei), decimal(summary.umsatzfrei), "0,00"]);
   }
   summaryRows.push(
-    ["Gesamt", decimal(summary.brutto + Math.max(0, summary.umsatzfrei)), decimal(summary.netto + Math.max(0, summary.umsatzfrei)), decimal(summary.vat)],
+    ["Gesamt", decimal(summary.brutto19 + summary.brutto7), decimal(summary.netto19 + summary.netto7), decimal(summary.vat)],
     [],
     ["Zahlungsstatus", "Betrag (EUR)"],
     ["Barzahlungen (laut Kasse)", decimal(summary.cash)],
@@ -195,6 +196,11 @@ async function buildArchiveFiles(now: Date): Promise<ArchiveFile[]> {
     ["Rechnungen", String(summary.countOfBill)],
     ["Gäste (Kasse)", String(summary.countOfGuests)],
     ["Ø Aufenthalt (min)", summary.averageStayMin.toFixed(1).replace(".", ",")],
+    ...revenueCsvRows(rechnungen, {
+      brutto19: summary.brutto19,
+      brutto7: summary.brutto7,
+      bruttoSteuerFrei: summary.umsatzfrei,
+    }),
   );
   files.push({ filename: `tagesabschluss_${archiveTimestamp(now).slice(0, 10)}.csv`, content: csvContent(summaryRows) });
 

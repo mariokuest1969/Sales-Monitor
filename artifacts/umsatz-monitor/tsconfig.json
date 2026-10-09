@@ -18,6 +18,9 @@
   },
   "references": [
     {
+      "path": "../../lib/umsatz-reporting"
+    },
+    {
       "path": "../../lib/api-client-react"
     }
   ]

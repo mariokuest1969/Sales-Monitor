@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { revenueCsvRows, revenueShares } from "@workspace/umsatz-reporting";
 import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, useGetOffeneRechnungen, useUpdateSumupApiKey, useStartDropboxOAuth, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { formatEur, formatNum, formatTime, formatMinutes } from "@/lib/format";
+import { formatEur, formatNum, formatPercent, formatTime, formatMinutes } from "@/lib/format";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, ArrowUpDown, Download, BookOpen, XCircle, KeyRound, Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
@@ -557,6 +558,11 @@ export default function Home() {
       ["Rechnungen", String(summary?.countOfBill ?? 0)],
       ["Gäste (Kasse)", String(summary?.countOfGuests ?? 0)],
       ["Ø Aufenthalt (min)", (summary?.averageStayMin ?? 0).toFixed(1).replace(".", ",")],
+      ...revenueCsvRows(rechnungen, {
+        brutto19: summary?.brutto19 ?? 0,
+        brutto7: summary?.brutto7 ?? 0,
+        bruttoSteuerFrei: summary?.umsatzfrei ?? 0,
+      }),
     ];
     return rows;
   }
@@ -1618,8 +1624,32 @@ export default function Home() {
                             .filter((pos) => !pos.storno)
                             .reduce((sum, pos) => sum + (pos.quantity ?? 1), 0);
 
+                          const shares = revenueShares({
+                            brutto19: tableGroup.rows.filter(p => p.vatGroup === 1).reduce((sum, p) => sum + p.brutto, 0),
+                            brutto7: tableGroup.rows.filter(p => p.vatGroup === 2).reduce((sum, p) => sum + p.brutto, 0),
+                            bruttoSteuerFrei: 0,
+                          });
+                          const receiptRows = rechnungen.filter(r => r.tableId === tableGroup.label).map(r => {
+                            const receiptShares = revenueShares(r);
+                            return (
+                              <tr key={`receipt-${r.tableId}-${r.bonNr}-${r.timestamp}`} className="bg-muted/20 border-t border-border/60">
+                                <td className="px-4 py-2 text-xs text-muted-foreground">{formatTime(r.timestamp)}</td>
+                                <td className="px-4 py-2 text-xs whitespace-nowrap">Tisch {r.tableId}</td>
+                                <td className="px-4 py-2 text-sm">
+                                  <div className="font-semibold">Rechnung {r.bonNr}</div>
+                                  <div className="text-xs text-muted-foreground">
+                                    Küche {formatPercent(receiptShares.kitchenPercent)} · Getränke {formatPercent(receiptShares.drinksPercent)}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-2 text-xs text-muted-foreground">Abgeschlossen</td>
+                                <td className="px-4 py-2 text-right text-xs text-muted-foreground">7% + 19%</td>
+                                <td className="px-4 py-2 text-right font-mono font-semibold">{formatEur(receiptShares.total)}</td>
+                              </tr>
+                            );
+                          });
                           return [
                             ...vatRows,
+                            ...receiptRows,
                             <tr key={`table-total-${gi}`} className="bg-primary/10 border-y-2 border-primary/30">
                               <td className="px-4 py-2 text-xs font-semibold text-primary">Gesamtsumme</td>
                               <td className="px-4 py-2 whitespace-nowrap">
@@ -1629,6 +1659,9 @@ export default function Home() {
                               </td>
                               <td className="px-4 py-2 font-semibold text-sm">
                                 {tableQuantity}× Positionen
+                                <div className="text-xs font-normal text-muted-foreground">
+                                  Küche {formatPercent(shares.kitchenPercent)} · Getränke {formatPercent(shares.drinksPercent)}
+                                </div>
                               </td>
                               <td className="px-4 py-2" />
                               <td className="px-4 py-2 text-right text-xs font-medium text-primary">inkl. MwSt</td>

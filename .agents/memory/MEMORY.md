@@ -4,3 +4,4 @@
 - [Archive test isolation](archive-test-isolation.md) — daily archive tests must exclude live integration credentials so real transactions cannot change fixture ZIP contents
 - [API test bundling](api-test-bundling.md) — keep bundled Node API tests on CommonJS; pg dynamic requires fail in ESM bundles
 - [VAT share basis](vat-share-basis.md) — 7% and 19% shares use only taxable gross; vouchers and 0% items never reduce or dilute the 100% split
+- [pnpm security auto-fix](pnpm-security-autofix.md) — audit fixes rewrite shared workspace constraints but still need consolidation, installation, and lockfile verification

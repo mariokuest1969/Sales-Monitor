@@ -209,6 +209,10 @@ describe("daily archive safeguards", () => {
       "tagesabschluss_2026-07-31.csv",
     ]);
     assert.match(entries.get("tagesabschluss_2026-07-31.csv") ?? "", /"Tagesabschluss";"Test Bistro";"31\.07\.2026"/);
+    assert.match(entries.get("tagesabschluss_2026-07-31.csv") ?? "", /"11:00–15:00"/);
+    assert.match(entries.get("tagesabschluss_2026-07-31.csv") ?? "", /"15:00–17:00"/);
+    assert.match(entries.get("tagesabschluss_2026-07-31.csv") ?? "", /"17:00–Tagesende"/);
+    assert.match(entries.get("tagesabschluss_2026-07-31.csv") ?? "", /"Gutschein \/ steuerfrei \(%\)"/);
     assert.match(entries.get("bon_feed.csv") ?? "", /"Artikel A"/);
     assert.match(entries.get("rechnungsjournal.csv") ?? "", /"Kartenzahlung"/);
     assert.match(entries.get("offene_rechnungen.csv") ?? "", /"T2"/);

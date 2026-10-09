@@ -9,6 +9,7 @@ const testsDir = path.dirname(fileURLToPath(import.meta.url));
 const testFiles = [
   "dailyArchive.test.ts",
   "dropboxCredentials.test.ts",
+  "revenueReporting.test.ts",
 ];
 const outputFiles = testFiles.map((file) => path.join(testsDir, `.${file.replace(/\.ts$/, ".cjs")}`));
 const sourceFixture = path.join(testsDir, "dailyArchive.fixture.txt");
