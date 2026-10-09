@@ -3,6 +3,7 @@ import { revenueCsvRows, revenueShares } from "@workspace/umsatz-reporting";
 import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, useGetOffeneRechnungen, useUpdateSumupApiKey, useStartDropboxOAuth, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatEur, formatNum, formatPercent, formatTime, formatMinutes } from "@/lib/format";
+import { filterBonFeed } from "@/lib/bonFeed";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, ArrowUpDown, Download, BookOpen, XCircle, KeyRound, Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
@@ -167,6 +168,7 @@ function formatArchiveTimestamp(date: Date): string {
 export default function Home() {
   const queryClient = useQueryClient();
   const [bonSort, setBonSort] = useState<BonSort>("zeit");
+  const [showTablesWithoutInvoice, setShowTablesWithoutInvoice] = useState(true);
   const [bulkExporting, setBulkExporting] = useState(false);
   const [apiKeyDialogOpen, setApiKeyDialogOpen] = useState(false);
   const [adminPassword, setAdminPassword] = useState("");
@@ -355,7 +357,8 @@ export default function Home() {
   const bonFeedBrutto7 = bonpos
     .filter((position) => position.vatGroup === 2)
     .reduce((sum, position) => sum + (position.brutto ?? 0), 0);
-  const bonFeedGesamtAlleTransaktionen = bonpos.reduce(
+  const visibleBonpos = filterBonFeed(bonpos, rechnungen, showTablesWithoutInvoice);
+  const bonFeedGesamtAlleTransaktionen = visibleBonpos.reduce(
     (sum, position) => sum + (position.brutto ?? 0),
     0,
   );
@@ -439,7 +442,7 @@ export default function Home() {
   }
 
   function getBonFeedCsvRows(): string[][] {
-    const sorted = sortBonpos(bonpos, bonSort);
+    const sorted = sortBonpos(visibleBonpos, bonSort);
     const rows: string[][] = [["Zeit", "Tisch", "Artikel", "Kategorie", "MwSt", "Menge", "Betrag (EUR)", "Storno"]];
 
     const appendPosition = (p: typeof bonpos[0]) => {
@@ -638,7 +641,7 @@ export default function Home() {
       const dateStr = new Date().toLocaleDateString("de-DE").replace(/\./g, "-");
       files.push({ filename: `tagesabschluss_${dateStr}.csv`, content: csvContent(getSummaryCsvRows()) });
     }
-    if (bonpos.length > 0) {
+    if (visibleBonpos.length > 0) {
       files.push({ filename: "bon_feed.csv", content: csvContent(getBonFeedCsvRows()) });
     }
     if (rechnungen.length > 0) {
@@ -1449,19 +1452,28 @@ export default function Home() {
           )}
 
           {/* Live Bon-Feed */}
-          <div className="bg-card border border-border rounded-xl overflow-hidden shadow-lg">
-            <div className="px-5 py-4 border-b border-border bg-muted/10 flex justify-between items-center">
+          <div id="live-bon-feed" className="bg-card border border-border rounded-xl overflow-hidden shadow-lg">
+            <div className="px-5 py-4 border-b border-border bg-muted/10 flex flex-wrap gap-3 justify-between items-center">
               <h3 className="font-semibold flex items-center gap-2">
                 <Activity className="w-4 h-4 text-primary" /> Live Bon-Feed
-                <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-normal">{bonpos.length} Pos.</span>
-                {bonpos.some(p => p.storno) && (
+                <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-normal">{visibleBonpos.length} Pos.</span>
+                {visibleBonpos.some(p => p.storno) && (
                   <span className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-md font-normal flex items-center gap-1">
                     <XCircle className="w-3 h-3" />
-                    {bonpos.filter(p => p.storno).length} Storno
+                    {visibleBonpos.filter(p => p.storno).length} Storno
                   </span>
                 )}
               </h3>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={!showTablesWithoutInvoice}
+                  onClick={() => setShowTablesWithoutInvoice(show => !show)}
+                  className={`flex items-center gap-1.5 text-xs font-medium border px-2.5 py-1.5 rounded-md transition-colors ${showTablesWithoutInvoice ? "bg-muted/30 text-muted-foreground border-border/50 hover:bg-muted/50" : "bg-primary text-primary-foreground border-primary"}`}
+                >
+                  {showTablesWithoutInvoice ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  Tische ohne Rechnungsnummer {showTablesWithoutInvoice ? "ausblenden" : "einblenden"}
+                </button>
                 <button
                   onClick={exportBonFeedCsv}
                   className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-muted/30 hover:bg-muted/50 border border-border/50 px-2.5 py-1.5 rounded-md transition-colors mr-2"
@@ -1482,9 +1494,14 @@ export default function Home() {
               </div>
             </div>
 
-            {bonpos.length === 0 ? (
+            {!showTablesWithoutInvoice && (
+              <p className="px-5 py-2 text-xs text-muted-foreground border-b border-border/50">
+                Nur Tische mit Rechnungsnummer · {bonpos.length - visibleBonpos.length} Positionen ausgeblendet. Gesamtsumme und CSV berücksichtigen nur sichtbare Positionen.
+              </p>
+            )}
+            {visibleBonpos.length === 0 ? (
               <div className="py-8 flex items-center justify-center text-sm text-muted-foreground italic">
-                Keine Positionen gefunden
+                {bonpos.length > 0 ? "Keine Positionen für Tische mit Rechnungsnummer · Gesamtsumme 0,00 €" : "Keine Positionen gefunden"}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -1501,7 +1518,7 @@ export default function Home() {
                   </thead>
                   <tbody className="divide-y divide-border/30">
                     {(() => {
-                       const sorted = sortBonpos(bonpos, bonSort);
+                       const sorted = sortBonpos(visibleBonpos, bonSort);
 
                       const posRow = (pos: typeof bonpos[0], idx: number) => (
                         <tr
@@ -1681,12 +1698,12 @@ export default function Home() {
                       <td className="px-4 py-2" />
                       <td className="px-4 py-2">
                         <span className="text-primary mr-1.5">
-                          {bonpos.length}
+                          {visibleBonpos.length}
                         </span>
                         Transaktionen
-                        {bonpos.some(p => p.storno) && (
+                        {visibleBonpos.some(p => p.storno) && (
                           <span className="ml-2 text-xs text-red-400/70">
-                            ({bonpos.filter(p => p.storno).length} Storno)
+                            ({visibleBonpos.filter(p => p.storno).length} Storno)
                           </span>
                         )}
                       </td>
