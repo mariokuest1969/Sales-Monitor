@@ -4,6 +4,7 @@ import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthS
 import { useQueryClient } from "@tanstack/react-query";
 import { formatEur, formatNum, formatPercent, formatTime, formatMinutes } from "@/lib/format";
 import { filterBonFeed } from "@/lib/bonFeed";
+import { formatCardTime, invoiceKey, reconcileCards } from "@/lib/cardReconciliation";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, ArrowUpDown, Download, BookOpen, XCircle, KeyRound, Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
@@ -168,6 +169,7 @@ function formatArchiveTimestamp(date: Date): string {
 export default function Home() {
   const queryClient = useQueryClient();
   const [bonSort, setBonSort] = useState<BonSort>("zeit");
+  const [cardInvoiceOverrides, setCardInvoiceOverrides] = useState<Record<string, string>>({});
   const [showTablesWithoutInvoice, setShowTablesWithoutInvoice] = useState(true);
   const [bulkExporting, setBulkExporting] = useState(false);
   const [apiKeyDialogOpen, setApiKeyDialogOpen] = useState(false);
@@ -357,6 +359,7 @@ export default function Home() {
   const bonFeedBrutto7 = bonpos
     .filter((position) => position.vatGroup === 2)
     .reduce((sum, position) => sum + (position.brutto ?? 0), 0);
+  const cardReconciliation = reconcileCards(sumupData?.transactions ?? [], rechnungen, cardInvoiceOverrides);
   const visibleBonpos = filterBonFeed(bonpos, rechnungen, showTablesWithoutInvoice);
   const bonFeedGesamtAlleTransaktionen = visibleBonpos.reduce(
     (sum, position) => sum + (position.brutto ?? 0),
@@ -428,12 +431,17 @@ export default function Home() {
 
   // --- CSV export helpers ---
   function getSumupCsvRows(): string[][] {
-    const txs = [...(sumupData?.transactions ?? [])].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-    const rows: string[][] = [["Zeit", "Zahlungsart", "Status", "Betrag (EUR)"]];
-    for (const tx of txs) {
-      rows.push([formatTime(tx.timestamp), tx.paymentType ?? "Karte", tx.status, tx.amount.toFixed(2).replace(".", ",")]);
+    const euro = (value: number | null) => value === null ? "" : value.toFixed(2).replace(".", ",");
+    const rows: string[][] = [["Zeit (Berlin)", "Zahlungsart", "Status", "Kartenbetrag (EUR)", "Rechnung", "Tisch", "Rechnungsbetrag (EUR)", "Trinkgeld (EUR)", "Zuordnung", "Fehlbetrag (EUR)"]];
+    for (const { tx, invoice, tip, automatic, difference } of cardReconciliation.rows) {
+      rows.push([formatCardTime(tx.timestamp), tx.paymentType ?? "Karte", tx.status, euro(tx.amount),
+        invoice?.bonNr ?? "", invoice?.tableId ?? "", euro(invoice?.brutto ?? null), euro(tip),
+        invoice ? automatic ? "Automatischer Vorschlag" : "Manuell" : "Nicht zugeordnet",
+        euro(difference !== null && difference < 0 ? difference : null)]);
     }
-    rows.push(["", "", "Gesamt", (sumupData?.totalAmount ?? 0).toFixed(2).replace(".", ",")]);
+    rows.push(["", "", "Gesamt", euro(sumupData?.totalAmount ?? 0), "", "", euro(cardReconciliation.invoiceTotal),
+      euro(cardReconciliation.tipTotal), "Nur zugeordnete Rechnungen / Trinkgeld", euro(cardReconciliation.shortfallTotal)]);
+    rows.push(["", "", "Nicht zugeordnet", euro(cardReconciliation.unmatchedTotal), "", "", "", "", `${cardReconciliation.unmatchedCount} Zahlungen`, ""]);
     return rows;
   }
 
@@ -1270,30 +1278,95 @@ export default function Home() {
                     <div className="bg-muted/10 px-3 py-2 text-xs font-medium text-muted-foreground border-b border-border/40">
                       Transaktions-Journal
                     </div>
-                    <div className="divide-y divide-border/30">
-                      {[...(sumupData?.transactions ?? [])].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()).map((tx) => (
-                        <div key={tx.id} className="flex items-center justify-between px-3 py-2.5 hover:bg-muted/20 transition-colors">
-                          <div className="flex items-center gap-3">
-                            <span className="font-mono text-xs text-muted-foreground w-16">
-                              {formatTime(tx.timestamp)}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              <CreditCard className="w-3.5 h-3.5 text-blue-400/70" />
-                              <span className="text-xs text-muted-foreground capitalize">
-                                {tx.paymentType ?? "Karte"}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
-                              {tx.status}
-                            </span>
-                            <span className="font-mono font-semibold text-blue-400">
-                              {formatEur(tx.amount)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                    <p className="px-3 py-2 text-xs text-muted-foreground border-b border-border/40">
+                      Automatische Vorschläge: Kartenzahlung, gleicher Tag, maximal 10 Minuten Zeitabstand und passender Betrag.
+                      Ohne gemeinsame Rechnungs-ID bitte prüfen. Jede Rechnung wird nur einmal verwendet.
+                      Trinkgeld = Kartenbetrag − Rechnungsbetrag, nur bei zugeordneten Zahlungen.
+                      Manuelle Auswahl gilt bis zum Neuladen. Keine automatische Zuordnung von Teilzahlungen.
+                    </p>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[720px] text-sm">
+                        <thead className="bg-muted/10 text-xs text-muted-foreground">
+                          <tr>
+                            <th className="px-3 py-2 text-left font-medium">Zeit (Berlin) / Zahlung</th>
+                            <th className="px-3 py-2 text-left font-medium">Zugehörige Rechnung</th>
+                            <th className="px-3 py-2 text-right font-medium">Kartenbetrag</th>
+                            <th className="px-3 py-2 text-right font-medium">Rechnungsbetrag</th>
+                            <th className="px-3 py-2 text-right font-medium">Trinkgeld</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/30">
+                          {cardReconciliation.rows.map(({ tx, invoice, tip, difference, automatic, ambiguous }) => (
+                            <tr key={tx.id} className="hover:bg-muted/20">
+                              <td className="px-3 py-2.5">
+                                <div className="font-mono text-xs">{formatCardTime(tx.timestamp)}</div>
+                                <div className="text-xs text-muted-foreground">{tx.paymentType ?? "Karte"} · {tx.status}</div>
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <div className={invoice ? "font-medium" : "text-amber-400 text-xs"}>
+                                  {invoice ? `Rechnung ${invoice.bonNr} · Tisch ${invoice.tableId}` : ambiguous ? "Zuordnung nicht eindeutig" : "Keine Rechnung zugeordnet"}
+                                </div>
+                                {invoice && (
+                                  <div className="text-xs text-muted-foreground">
+                                    {formatTime(invoice.timestamp)} · {automatic ? "Automatischer Vorschlag" : "Manuell zugeordnet"}
+                                  </div>
+                                )}
+                                <select
+                                  aria-label={`Rechnung für Kartenzahlung ${tx.id}`}
+                                  value={cardInvoiceOverrides[tx.id] ?? "__auto"}
+                                  onChange={event => {
+                                    const value = event.target.value;
+                                    setCardInvoiceOverrides(previous => {
+                                      const next = { ...previous };
+                                      if (value === "__auto") delete next[tx.id];
+                                      else next[tx.id] = value;
+                                      return next;
+                                    });
+                                  }}
+                                  className="mt-1 w-full max-w-[270px] rounded border border-border bg-card px-2 py-1 text-xs text-foreground"
+                                >
+                                  <option value="__auto">Automatisch suchen</option>
+                                  <option value="">Nicht zuordnen</option>
+                                  {rechnungen.filter(r => r.bonNr.trim() && r.brutto > 0).map(r => {
+                                    const key = invoiceKey(r);
+                                    const usedElsewhere = cardReconciliation.rows.some(row => row.tx.id !== tx.id && row.invoice && invoiceKey(row.invoice) === key);
+                                    return (
+                                      <option key={key} value={key} disabled={usedElsewhere}>
+                                        Rechnung {r.bonNr} · Tisch {r.tableId} · {formatEur(r.brutto)}{usedElsewhere ? " (bereits zugeordnet)" : ""}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                              </td>
+                              <td className="px-3 py-2.5 text-right font-mono font-semibold text-blue-400">{formatEur(tx.amount)}</td>
+                              <td className="px-3 py-2.5 text-right font-mono">{invoice ? formatEur(invoice.brutto) : "—"}</td>
+                              <td className="px-3 py-2.5 text-right font-mono text-emerald-400">
+                                {tip !== null ? formatEur(tip) : "—"}
+                                {difference !== null && difference < 0 && (
+                                  <div className="text-xs text-amber-400">Fehlbetrag {formatEur(-difference)}</div>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot className="border-t-2 border-border bg-muted/10">
+                          <tr className="font-semibold">
+                            <td colSpan={2} className="px-3 py-3">Gesamtsumme</td>
+                            <td className="px-3 py-3 text-right font-mono text-blue-400">{formatEur(sumupData?.totalAmount ?? 0)}</td>
+                            <td className="px-3 py-3 text-right font-mono">{formatEur(cardReconciliation.invoiceTotal)}</td>
+                            <td className="px-3 py-3 text-right font-mono text-emerald-400">{formatEur(cardReconciliation.tipTotal)}</td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                    <div className="px-3 py-2 text-xs text-muted-foreground border-t border-border/40 space-y-1">
+                      <p>Rechnungssumme und Trinkgeld berücksichtigen nur zugeordnete Zahlungen ({formatEur(cardReconciliation.matchedPaymentTotal)} Kartenbetrag).</p>
+                      {cardReconciliation.unmatchedCount > 0 && (
+                        <p className="text-amber-400">{cardReconciliation.unmatchedCount} Zahlung(en) über {formatEur(cardReconciliation.unmatchedTotal)} nicht zugeordnet – nicht als Trinkgeld gewertet.</p>
+                      )}
+                      {cardReconciliation.shortfallTotal < 0 && (
+                        <p className="text-amber-400">Fehlbetrag bei zugeordneten Rechnungen: {formatEur(-cardReconciliation.shortfallTotal)} – bitte Zuordnung oder Teilzahlung prüfen.</p>
+                      )}
                     </div>
                   </div>
                 )}
