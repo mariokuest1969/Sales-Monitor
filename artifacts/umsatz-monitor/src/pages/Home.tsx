@@ -675,20 +675,20 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground p-6 font-sans flex flex-col">
+    <div className="min-h-screen min-w-0 bg-background text-foreground p-4 sm:p-6 font-sans flex flex-col">
       {/* Header */}
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60 pb-5 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight flex flex-wrap items-center gap-3">
             roc.Kasse <span className="text-muted-foreground font-normal text-xl">|</span>
-            <span className="text-primary">{summary?.restaurant || "Umsatz Monitor"}</span>
+            <span className="min-w-0 break-words text-primary">{summary?.restaurant || "Umsatz Monitor"}</span>
           </h1>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/20 px-3 py-1.5 rounded-md border border-border/50">
-            <FileText className="w-4 h-4" />
-            <span className="font-mono">{status?.filePath || 'rocJournalTemp.txt'}</span>
-            <span className="text-xs opacity-70 ml-2">({formatTime(status?.lastModified)})</span>
+        <div className="min-w-0 max-w-full flex flex-wrap items-center justify-end gap-3">
+          <div className="min-w-0 max-w-full flex flex-wrap items-center gap-2 text-sm text-muted-foreground bg-muted/20 px-3 py-1.5 rounded-md border border-border/50">
+            <FileText className="w-4 h-4 shrink-0" />
+            <span className="min-w-0 [overflow-wrap:anywhere] font-mono">{status?.filePath || 'rocJournalTemp.txt'}</span>
+            <span className="text-xs opacity-70 sm:ml-2">({formatTime(status?.lastModified)})</span>
           </div>
           <Dialog
             open={dropboxDialogOpen}
@@ -896,7 +896,7 @@ export default function Home() {
           </>
         )}
 
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center gap-3">
           <button
             onClick={confirmGuests}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all active:scale-95 ${
@@ -930,13 +930,13 @@ export default function Home() {
           </p>
         </div>
       ) : (
-        <div className="flex flex-col gap-6 flex-1">
+        <div className="min-w-0 flex flex-col gap-6 flex-1">
 
           {/* Top Row: Main Revenue Hero */}
           <div className="grid grid-cols-3 gap-6">
-            <div className="col-span-3 lg:col-span-1 bg-card rounded-xl border border-border p-6 flex flex-col justify-center shadow-lg relative overflow-hidden">
+            <div className="min-w-0 col-span-3 lg:col-span-1 bg-card rounded-xl border border-border p-6 flex flex-col justify-center shadow-lg relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-bl-full -z-10 blur-2xl"></div>
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex flex-wrap gap-2 items-center justify-between mb-2">
                 <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                   <Activity className="w-4 h-4" /> Gesamtumsatz (Brutto)
                 </h3>
@@ -949,18 +949,18 @@ export default function Home() {
                   Tagesabschluss
                 </button>
               </div>
-              <div className="text-5xl font-bold font-mono text-foreground tracking-tight">
+              <div className="break-words text-3xl sm:text-5xl font-bold font-mono text-foreground tracking-tight">
                 {formatEur(gesamtBrutto)}
               </div>
             </div>
-            <div className="col-span-3 lg:col-span-2 grid grid-cols-2 gap-6 bg-card/50 rounded-xl border border-border/50 p-6">
-              <div>
+            <div className="min-w-0 col-span-3 lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-6 bg-card/50 rounded-xl border border-border/50 p-6">
+              <div className="min-w-0 break-words">
                 <h3 className="text-sm font-medium text-muted-foreground mb-1">Netto</h3>
                 <div className="text-3xl font-semibold font-mono text-foreground/90">
                   {formatEur(summary?.netto)}
                 </div>
               </div>
-              <div>
+              <div className="min-w-0 break-words">
                 <h3 className="text-sm font-medium text-muted-foreground mb-1">MwSt Gesamt</h3>
                 <div className="text-3xl font-semibold font-mono text-foreground/90">
                   {formatEur(summary?.vat)}
@@ -970,9 +970,9 @@ export default function Home() {
           </div>
 
           {/* Tax Breakdown */}
-          <div className="grid grid-cols-2 gap-6">
-            <div className="bg-card rounded-xl border border-border p-5">
-              <div className="flex justify-between items-center mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div className="min-w-0 bg-card rounded-xl border border-border p-5">
+              <div className="flex flex-wrap gap-2 justify-between items-center mb-6">
                 <h3 className="font-medium flex items-center gap-2 text-lg">
                   <Coffee className="w-5 h-5 text-primary" /> 19% Getränke
                 </h3>
@@ -999,8 +999,8 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="bg-card rounded-xl border border-border p-5">
-              <div className="flex justify-between items-center mb-6">
+            <div className="min-w-0 bg-card rounded-xl border border-border p-5">
+              <div className="flex flex-wrap gap-2 justify-between items-center mb-6">
                 <h3 className="font-medium flex items-center gap-2 text-lg">
                   <Utensils className="w-5 h-5 text-primary" /> 7% Speisen
                 </h3>
@@ -1029,12 +1029,12 @@ export default function Home() {
           </div>
 
           {/* Payments & KPIs */}
-          <div className="grid grid-cols-2 gap-6 mt-auto">
-            <div className="bg-card rounded-xl border border-border p-5 flex flex-col justify-between">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-auto">
+            <div className="min-w-0 bg-card rounded-xl border border-border p-5 flex flex-col justify-between">
               <h3 className="text-sm font-medium text-muted-foreground mb-4">Zahlungsstatus</h3>
               <div className="space-y-3">
                 {sumupAuth?.connected && (
-                  <div className="flex items-center justify-between bg-blue-500/10 p-3 rounded-lg border border-blue-500/20">
+                  <div className="flex flex-wrap gap-3 items-center justify-between bg-blue-500/10 p-3 rounded-lg border border-blue-500/20">
                     <div className="flex items-center gap-3">
                       <CreditCard className="w-5 h-5 text-blue-400" />
                       <div>
@@ -1045,7 +1045,7 @@ export default function Home() {
                     <span className="font-mono font-semibold text-lg text-blue-400">{formatEur(sumupData?.totalAmount ?? 0)}</span>
                   </div>
                 )}
-                <div className="flex items-center justify-between bg-emerald-500/10 p-3 rounded-lg border border-emerald-500/20">
+                <div className="flex flex-wrap gap-3 items-center justify-between bg-emerald-500/10 p-3 rounded-lg border border-emerald-500/20">
                   <div className="flex items-center gap-3">
                     <Banknote className="w-5 h-5 text-emerald-400" />
                     <div>
@@ -1062,10 +1062,10 @@ export default function Home() {
                   </span>
                 </div>
                 {(summary?.umsatzfrei ?? 0) < 0 && (
-                  <div className="flex items-center justify-between bg-violet-500/10 p-3 rounded-lg border border-violet-500/20">
-                    <div className="flex items-center gap-3">
-                      <Tag className="w-5 h-5 text-violet-400" />
-                      <div>
+                  <div className="flex flex-wrap gap-3 items-center justify-between bg-violet-500/10 p-3 rounded-lg border border-violet-500/20">
+                    <div className="min-w-0 flex items-center gap-3">
+                      <Tag className="w-5 h-5 shrink-0 text-violet-400" />
+                      <div className="min-w-0">
                         <div className="font-medium text-sm">Gutscheine eingelöst</div>
                         <div className="text-[11px] text-muted-foreground">
                           Zahlungsmittel · Nicht in der 7/19%-Aufteilung
@@ -1078,7 +1078,7 @@ export default function Home() {
                   </div>
                 )}
                 {(summary?.umsatzfrei ?? 0) > 0 && (
-                  <div className="flex items-center justify-between bg-sky-500/10 p-3 rounded-lg border border-sky-500/20">
+                  <div className="flex flex-wrap gap-3 items-center justify-between bg-sky-500/10 p-3 rounded-lg border border-sky-500/20">
                     <div className="flex items-center gap-3">
                       <Tag className="w-5 h-5 text-sky-400" />
                       <div>
@@ -1089,7 +1089,7 @@ export default function Home() {
                     <span className="font-mono font-semibold text-lg text-sky-400">{formatEur(summary?.umsatzfrei)}</span>
                   </div>
                 )}
-                <div className="flex items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
+                <div className="flex flex-wrap gap-3 items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
                   <div className="flex items-center gap-3">
                     <CreditCard className="w-5 h-5 text-amber-500" />
                     <span className="font-medium text-sm">Offene Rechnungen</span>
@@ -1099,7 +1099,7 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="min-w-0 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="bg-card rounded-xl border border-border p-4 flex flex-col items-center justify-center text-center">
                 <Receipt className="w-5 h-5 text-muted-foreground mb-2" />
                 <div className="text-2xl font-mono font-bold mb-1">{formatNum(summary?.countOfBill)}</div>
@@ -1119,13 +1119,13 @@ export default function Home() {
           </div>
 
           {/* SumUp Card */}
-          <div className="bg-card rounded-xl border border-border p-5">
-            <div className="flex items-center justify-between mb-4">
+          <div className="min-w-0 bg-card rounded-xl border border-border p-5">
+            <div className="flex flex-wrap gap-3 items-center justify-between mb-4">
               <h3 className="font-medium flex items-center gap-2">
                 <CreditCard className="w-5 h-5 text-blue-400" />
                 SumUp Kartenumsätze (heute)
               </h3>
-              <div className="flex items-center gap-3">
+              <div className="min-w-0 flex flex-wrap items-center gap-3">
                 <Dialog
                   open={apiKeyDialogOpen}
                   onOpenChange={(open) => {
@@ -1245,8 +1245,8 @@ export default function Home() {
                   </button>
                 )}
                 {sumupAuth?.connected ? (
-                  <div className="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+                  <div className="min-w-0 [overflow-wrap:anywhere] flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+                    <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-emerald-400 inline-block"></span>
                     {sumupAuth.merchantName || "Verbunden"}
                   </div>
                 ) : (
@@ -1263,14 +1263,14 @@ export default function Home() {
               </p>
             ) : (
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-muted/20 rounded-lg border border-border/40 p-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="min-w-0 break-words bg-muted/20 rounded-lg border border-border/40 p-4">
                     <div className="text-xs text-muted-foreground mb-1">Kartenumsatz gesamt</div>
                     <div className="text-3xl font-mono font-bold text-blue-400">
                       {formatEur(sumupData?.totalAmount ?? 0)}
                     </div>
                   </div>
-                  <div className="bg-muted/20 rounded-lg border border-border/40 p-4">
+                  <div className="min-w-0 break-words bg-muted/20 rounded-lg border border-border/40 p-4">
                     <div className="text-xs text-muted-foreground mb-1">Transaktionen</div>
                     <div className="text-3xl font-mono font-bold">
                       {sumupData?.count ?? 0}
@@ -1377,9 +1377,9 @@ export default function Home() {
 
           {/* Offene Rechnungen */}
           {offeneRechnungen.length > 0 && (
-            <div className="bg-card border border-amber-500/30 rounded-xl overflow-hidden shadow-lg">
-              <div className="px-5 py-4 border-b border-border bg-amber-500/5 flex justify-between items-center">
-                <h3 className="font-semibold flex items-center gap-2">
+            <div className="min-w-0 bg-card border border-amber-500/30 rounded-xl overflow-hidden shadow-lg">
+              <div className="px-5 py-4 border-b border-border bg-amber-500/5 flex flex-wrap gap-3 justify-between items-center">
+                <h3 className="font-semibold flex flex-wrap items-center gap-2">
                   <CreditCard className="w-4 h-4 text-amber-500" /> Offene Rechnungen
                   <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-normal">{offeneRechnungen.length} Tische</span>
                 </h3>
@@ -1398,8 +1398,8 @@ export default function Home() {
               </div>
               <div className="divide-y divide-border/30">
                 {offeneRechnungen.map((o) => (
-                  <div key={o.tableId} className="flex items-center justify-between px-5 py-3 hover:bg-muted/10 transition-colors">
-                    <div className="flex items-center gap-4">
+                  <div key={o.tableId} className="flex flex-wrap gap-3 items-center justify-between px-5 py-3 hover:bg-muted/10 transition-colors">
+                    <div className="min-w-0 flex flex-wrap items-center gap-4">
                       <span className="font-mono text-sm font-medium w-24">Tisch {o.tableId}</span>
                       <span className="text-xs text-muted-foreground">
                         seit {formatTime(o.openedAt)}
@@ -1417,9 +1417,9 @@ export default function Home() {
 
           {/* Rechnungsjournal */}
           {rechnungen.length > 0 && (
-            <div className="bg-card border border-border rounded-xl overflow-hidden shadow-lg">
-              <div className="px-5 py-4 border-b border-border bg-muted/10 flex justify-between items-center">
-                <h3 className="font-semibold flex items-center gap-2">
+            <div className="min-w-0 bg-card border border-border rounded-xl overflow-hidden shadow-lg">
+              <div className="px-5 py-4 border-b border-border bg-muted/10 flex flex-wrap gap-3 justify-between items-center">
+                <h3 className="font-semibold flex flex-wrap items-center gap-2">
                   <BookOpen className="w-4 h-4 text-primary" /> Rechnungsjournal
                   <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-normal">{rechnungen.length} Rechnungen</span>
                 </h3>
@@ -1526,9 +1526,9 @@ export default function Home() {
           )}
 
           {/* Live Bon-Feed */}
-          <div id="live-bon-feed" className="bg-card border border-border rounded-xl overflow-hidden shadow-lg">
+          <div id="live-bon-feed" className="min-w-0 bg-card border border-border rounded-xl overflow-hidden shadow-lg">
             <div className="px-5 py-4 border-b border-border bg-muted/10 flex flex-wrap gap-3 justify-between items-center">
-              <h3 className="font-semibold flex items-center gap-2">
+              <h3 className="font-semibold flex flex-wrap items-center gap-2">
                 <Activity className="w-4 h-4 text-primary" /> Live Bon-Feed
                 <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-normal">{visibleBonpos.length} Pos.</span>
                 {visibleBonpos.some(p => p.storno) && (
