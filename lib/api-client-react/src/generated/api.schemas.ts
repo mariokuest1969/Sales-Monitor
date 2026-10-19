@@ -26,6 +26,47 @@ export interface CardReconciliation {
   decisions: CardDecision[];
 }
 
+export interface HistoricalCardInvoice {
+  bonNr: string;
+  tableId: string;
+  timestamp: string;
+  paymentType: string;
+  brutto: number;
+}
+
+export interface HistoricalCardPayment {
+  id: string;
+  timestamp: string;
+  status: string;
+  currency: string;
+  amount: number;
+  paymentType: string;
+}
+
+export type HistoricalSourceStatus = typeof HistoricalSourceStatus[keyof typeof HistoricalSourceStatus];
+
+
+export const HistoricalSourceStatus = {
+  available: 'available',
+  missing: 'missing',
+  unavailable: 'unavailable',
+} as const;
+
+export interface HistoricalSource {
+  status: HistoricalSourceStatus;
+  message: string;
+}
+
+export interface CardReconciliationDay {
+  businessDate: string;
+  readOnly: true;
+  reconciliation: CardReconciliation;
+  invoices: HistoricalCardInvoice[];
+  payments: HistoricalCardPayment[];
+  invoiceSource: HistoricalSource;
+  paymentSource: HistoricalSource;
+}
+
 export interface CardReconciliationUpdate {
   /**
      * @minLength 1
@@ -221,6 +262,13 @@ export interface UmsatzStatus {
 
 export type GetSumupLogin200 = {
   url: string;
+};
+
+export type GetCardReconciliationDayParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+businessDate: string;
 };
 
 export type FinishDropboxOAuthParams = {

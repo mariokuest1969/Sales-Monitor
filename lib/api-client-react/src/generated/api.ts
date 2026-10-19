@@ -27,10 +27,12 @@ import type {
 import type {
   Bonpos,
   CardReconciliation,
+  CardReconciliationDay,
   CardReconciliationUpdate,
   DropboxOAuthStart,
   DropboxOAuthStartResult,
   FinishDropboxOAuthParams,
+  GetCardReconciliationDayParams,
   GetSumupLogin200,
   HealthStatus,
   OffeneRechnung,
@@ -867,6 +869,114 @@ export const useUpdateCardReconciliation = <TError = ErrorType<void>,
       > => {
       return useMutation(getUpdateCardReconciliationMutationOptions(options), queryClient);
     }
+
+export const getGetCardReconciliationDayUrl = (params: GetCardReconciliationDayParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/card-reconciliation/day?${stringifiedParams}` : `/api/card-reconciliation/day`
+}
+
+/**
+ * @summary Schreibgeschützter historischer Tagesabgleich
+ */
+export const getCardReconciliationDay = async (params: GetCardReconciliationDayParams, options?: Parameters<typeof customFetch>[1]): Promise<CardReconciliationDay> => {
+
+  return customFetch<CardReconciliationDay>(getGetCardReconciliationDayUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCardReconciliationDayQueryKey = (params?: GetCardReconciliationDayParams,) => {
+    return [
+    `/api/card-reconciliation/day`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCardReconciliationDayQueryOptions = <TData = Awaited<ReturnType<typeof getCardReconciliationDay>>, TError = ErrorType<void>>(params: GetCardReconciliationDayParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCardReconciliationDay>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCardReconciliationDayQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCardReconciliationDay>>> = ({ signal }) => getCardReconciliationDay(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCardReconciliationDay>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCardReconciliationDayQueryResult = NonNullable<Awaited<ReturnType<typeof getCardReconciliationDay>>>
+export type GetCardReconciliationDayQueryError = ErrorType<void>
+
+
+export function useGetCardReconciliationDay<TData = Awaited<ReturnType<typeof getCardReconciliationDay>>, TError = ErrorType<void>>(
+ params: GetCardReconciliationDayParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCardReconciliationDay>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCardReconciliationDay>>,
+          TError,
+          Awaited<ReturnType<typeof getCardReconciliationDay>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCardReconciliationDay<TData = Awaited<ReturnType<typeof getCardReconciliationDay>>, TError = ErrorType<void>>(
+ params: GetCardReconciliationDayParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCardReconciliationDay>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCardReconciliationDay>>,
+          TError,
+          Awaited<ReturnType<typeof getCardReconciliationDay>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCardReconciliationDay<TData = Awaited<ReturnType<typeof getCardReconciliationDay>>, TError = ErrorType<void>>(
+ params: GetCardReconciliationDayParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCardReconciliationDay>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Schreibgeschützter historischer Tagesabgleich
+ */
+
+export function useGetCardReconciliationDay<TData = Awaited<ReturnType<typeof getCardReconciliationDay>>, TError = ErrorType<void>>(
+ params: GetCardReconciliationDayParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCardReconciliationDay>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCardReconciliationDayQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUpdateSumupApiKeyUrl = () => {
 

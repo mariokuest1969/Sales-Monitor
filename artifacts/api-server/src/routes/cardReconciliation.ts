@@ -1,13 +1,33 @@
 import { Router } from "express";
-import { GetCardReconciliationResponse, UpdateCardReconciliationBody } from "@workspace/api-zod";
+import { GetCardReconciliationResponse, GetCardReconciliationDayQueryParams, GetCardReconciliationDayResponse, UpdateCardReconciliationBody } from "@workspace/api-zod";
 import { berlinBusinessDate } from "@workspace/umsatz-reporting";
 import { isAdminPasswordValid } from "../lib/sumupCredentials";
 import { parseRechnungen } from "../lib/journalParser";
 import { fetchAllTodayTransactions } from "./sumup";
 import { readCardReconciliation, ReconciliationError, saveCardDecision } from "../lib/cardReconciliation";
+import { readHistoricalReconciliation } from "../lib/historicalReconciliation";
 
 const router = Router();
 const attempts = new Map<string, { count: number; expires: number }>();
+
+router.get("/card-reconciliation/day", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  const parsed = GetCardReconciliationDayQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Bitte einen Geschäftstag im Format JJJJ-MM-TT angeben." });
+    return;
+  }
+  try {
+    res.json(GetCardReconciliationDayResponse.parse(await readHistoricalReconciliation(parsed.data.businessDate)));
+  } catch (err) {
+    if (err instanceof ReconciliationError) {
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
+    req.log.error({ err }, "Could not read historical card reconciliation");
+    res.status(500).json({ error: "Gespeicherter Tagesabgleich konnte nicht gelesen werden. Es wurden keine Daten ersetzt." });
+  }
+});
 
 router.get("/card-reconciliation", async (req, res): Promise<void> => {
   res.set("Cache-Control", "no-store");

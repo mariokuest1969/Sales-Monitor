@@ -9,6 +9,7 @@ import { useCardDecisions } from "@/hooks/useCardDecisions";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ArrowUpDown, Download, BookOpen, XCircle, KeyRound, Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
+import { HistoricalCardReconciliation } from "@/components/HistoricalCardReconciliation";
 
 type BonSort = "zeit" | "tisch" | "artikel" | "mwst";
 
@@ -1345,6 +1346,8 @@ export default function Home() {
               </div>
             )}
           </div>
+
+          <HistoricalCardReconciliation />
 
           {/* Offene Rechnungen */}
           {offeneRechnungen.length > 0 && (

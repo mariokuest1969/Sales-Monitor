@@ -56,6 +56,13 @@ export async function pendingMonthlyRecords() {
     .filter(batch => batch.events.length > 0);
 }
 
+/** Read-only access; never acknowledge or remove records when opening history. */
+export async function readMonthlyArchiveQueue(month: string): Promise<ArchiveQueue> {
+  const [row] = await db.select().from(appSettingsTable)
+    .where(eq(appSettingsTable.key, prefix + month)).limit(1);
+  return decode(row?.encryptedValue);
+}
+
 export async function acknowledgeMonthlyRecords(month: string, versions: Set<string>): Promise<void> {
   await update(month, state => ({
     ...state, pending: state.pending.filter(event => !versions.has(event.version)),

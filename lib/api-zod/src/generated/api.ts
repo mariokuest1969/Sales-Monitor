@@ -165,6 +165,62 @@ export const UpdateCardReconciliationResponse = zod.object({
 
 
 /**
+ * @summary Schreibgeschützter historischer Tagesabgleich
+ */
+export const getCardReconciliationDayQueryBusinessDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetCardReconciliationDayQueryParams = zod.object({
+  "businessDate": zod.coerce.string().regex(getCardReconciliationDayQueryBusinessDateRegExp)
+})
+
+export const getCardReconciliationDayResponseReconciliationBusinessDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getCardReconciliationDayResponseReconciliationRevisionMin = 0;
+
+export const getCardReconciliationDayResponseReconciliationDecisionsItemTransactionIdMax = 200;
+
+export const getCardReconciliationDayResponseReconciliationDecisionsItemInvoiceKeyMax = 1000;
+
+
+
+export const GetCardReconciliationDayResponse = zod.object({
+  "businessDate": zod.string(),
+  "readOnly": zod.literal(true),
+  "reconciliation": zod.object({
+  "businessDate": zod.string().regex(getCardReconciliationDayResponseReconciliationBusinessDateRegExp),
+  "revision": zod.number().int().min(getCardReconciliationDayResponseReconciliationRevisionMin),
+  "decisions": zod.array(zod.object({
+  "transactionId": zod.string().min(1).max(getCardReconciliationDayResponseReconciliationDecisionsItemTransactionIdMax),
+  "invoiceKey": zod.string().max(getCardReconciliationDayResponseReconciliationDecisionsItemInvoiceKeyMax).describe('Leere Zeichenfolge bedeutet explizit nicht zuordnen')
+}))
+}),
+  "invoices": zod.array(zod.object({
+  "bonNr": zod.string(),
+  "tableId": zod.string(),
+  "timestamp": zod.string(),
+  "paymentType": zod.string(),
+  "brutto": zod.number()
+})),
+  "payments": zod.array(zod.object({
+  "id": zod.string(),
+  "timestamp": zod.string(),
+  "status": zod.string(),
+  "currency": zod.string(),
+  "amount": zod.number(),
+  "paymentType": zod.string()
+})),
+  "invoiceSource": zod.object({
+  "status": zod.enum(['available', 'missing', 'unavailable']),
+  "message": zod.string()
+}),
+  "paymentSource": zod.object({
+  "status": zod.enum(['available', 'missing', 'unavailable']),
+  "message": zod.string()
+})
+})
+
+
+/**
  * Prüft das Admin-Passwort und den neuen Key bei SumUp, bevor dieser verschlüsselt gespeichert wird
  * @summary SumUp API-Key erneuern
  */

@@ -12,6 +12,7 @@ const testFiles = [
   "monthlyArchive.test.ts",
   "revenueReporting.test.ts",
   "cardReconciliation.test.ts",
+  "historicalReconciliation.test.ts",
   "../../umsatz-monitor/tests/cardReconciliation.test.ts",
 ];
 const outputFiles = testFiles.map((file, index) => path.join(testsDir, `.test-${index}.cjs`));

@@ -63,38 +63,73 @@ export interface SumupTx {
   payment_type: string;
 }
 
-export async function fetchAllTodayTransactions(range = berlinDayBounds()): Promise<SumupTx[]> {
+export async function fetchAllTodayTransactions(range = berlinDayBounds(), requireConnection = false): Promise<SumupTx[]> {
   const apiKey = await getSumupApiKey();
-  if (!apiKey) return [];
+  if (!apiKey) {
+    if (requireConnection) throw new Error("SumUp is not connected");
+    return [];
+  }
+  return fetchSumupHistory(apiKey, range);
+}
 
+/** Follow provider-issued cursors: transaction codes are not pagination references.
+ * Date semantics: https://developer.sumup.com/api/transactions/list/
+ */
+export async function fetchSumupHistory(
+  apiKey: string, range: { start: Date; end: Date }, request: typeof fetch = fetch,
+): Promise<SumupTx[]> {
   const { start: today, end: tomorrow } = range;
-
+  const endpoint = "https://api.sumup.com/v0.1/me/transactions/history";
   const all: SumupTx[] = [];
-  let oldestRef: string | undefined;
-
+  const seenIds = new Set<string>();
+  const cursors = new Set<string>();
+  let params = new URLSearchParams({
+    newest_time: tomorrow.toISOString(), oldest_time: today.toISOString(),
+    limit: "100", order: "descending",
+  });
   while (true) {
-    const params = new URLSearchParams({
-      newest_time: tomorrow.toISOString(),
-      oldest_time: today.toISOString(),
-      limit: "100",
-      order: "descending",
-    });
-    if (oldestRef) params.set("oldest_ref", oldestRef);
-
-    const res = await fetch(
-      `https://api.sumup.com/v0.1/me/transactions/history?${params}`,
-      { headers: { Authorization: `Bearer ${apiKey}` } }
+    const cursor = params.toString();
+    if (cursors.has(cursor) || cursors.size >= 1000) throw new Error("SumUp history pagination incomplete");
+    cursors.add(cursor);
+    const res = await request(
+      `${endpoint}?${params}`,
+      { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(30_000) }
     );
     if (!res.ok) throw new Error(`SumUp transaction history returned ${res.status}`);
 
-    const data = await res.json() as { items?: SumupTx[] };
-    const items = (data.items ?? []).filter((t: SumupTx) => t.status === "SUCCESSFUL");
-    all.push(...items);
-    if ((data.items ?? []).length < 100) break;
-
-    const last = data.items?.at(-1);
-    if (!last?.transaction_code) break;
-    oldestRef = last.transaction_code;
+    const data = await res.json() as { items?: (SumupTx & { transaction_id?: string })[]; links?: { rel: string; href: string }[] };
+    if (!Array.isArray(data.items)) throw new Error("SumUp transaction history is malformed");
+    // Enforce a half-open Berlin day locally too: upstream boundaries may be inclusive.
+    for (const tx of data.items) {
+      const timestamp = Date.parse(tx.timestamp);
+      const id = tx.id || tx.transaction_id;
+      if (!id || !Number.isFinite(timestamp) || !Number.isFinite(tx.amount)) {
+        throw new Error("SumUp history transaction is malformed");
+      }
+      if (tx.status === "SUCCESSFUL" && timestamp >= today.getTime() && timestamp < tomorrow.getTime()
+        && !seenIds.has(id)) {
+        all.push({ ...tx, id });
+        seenIds.add(id);
+      }
+    }
+    const next = data.links?.find(link => link.rel === "next");
+    if (!next) {
+      // Explicit links: [] is authoritative, including a full final page.
+      if (!Array.isArray(data.links) && data.items.length >= Number(params.get("limit") ?? 100)) {
+        throw new Error("SumUp history has no pagination information");
+      }
+      break;
+    }
+    if (!next.href) throw new Error("SumUp history pagination link is empty");
+    const url = new URL(/^(https?:|\/|\?)/.test(next.href) ? next.href : `?${next.href}`, endpoint);
+    if (url.origin !== "https://api.sumup.com" || url.pathname !== new URL(endpoint).pathname) {
+      throw new Error("Unexpected SumUp history pagination endpoint");
+    }
+    params = url.searchParams;
+    // Preserve date filters even if a returned cursor omits them. Local filtering
+    // above remains mandatory because references take precedence over time filters.
+    params.set("oldest_time", today.toISOString());
+    params.set("newest_time", tomorrow.toISOString());
   }
 
   return all;
