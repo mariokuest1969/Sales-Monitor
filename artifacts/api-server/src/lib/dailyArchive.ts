@@ -1,5 +1,8 @@
 import path from "path";
-import { revenueCsvRows } from "@workspace/umsatz-reporting";
+import {
+  revenueCsvRows, berlinBusinessDate, berlinDayBounds,
+  reconcileCards, cardReconciliationCsvRows,
+} from "@workspace/umsatz-reporting";
 import {
   parseBonpos,
   parseOffeneRechnungen,
@@ -10,6 +13,7 @@ import { getDropboxSourcePath } from "./dropboxSync";
 import { uploadBufferToDropbox } from "./dropboxUpload";
 import { logger, logOperatorAlert } from "./logger";
 import { fetchAllTodayTransactions } from "../routes/sumup";
+import { readCardReconciliation } from "./cardReconciliation";
 
 interface ArchiveFile {
   filename: string;
@@ -20,6 +24,17 @@ export type ArchiveUploader = (
   destinationPath: string,
   content: Buffer,
 ) => Promise<void>;
+
+/** Injectable external reads keep archive tests independent of live financial data. */
+export interface DailyArchiveSources {
+  fetchTransactions: typeof fetchAllTodayTransactions;
+  readReconciliation: typeof readCardReconciliation;
+}
+
+const defaultSources: DailyArchiveSources = {
+  fetchTransactions: fetchAllTodayTransactions,
+  readReconciliation: readCardReconciliation,
+};
 
 export interface DailyArchiveSchedulerOptions {
   now?: () => Date;
@@ -165,7 +180,7 @@ function createZip(files: ArchiveFile[], modifiedAt: Date): Buffer {
   return Buffer.concat([localDirectory, centralDirectory, endRecord]);
 }
 
-async function buildArchiveFiles(now: Date): Promise<ArchiveFile[]> {
+async function buildArchiveFiles(now: Date, sources: DailyArchiveSources): Promise<ArchiveFile[]> {
   const summary = parseUmsatzSummary();
   const bonpos = parseBonpos(500);
   const rechnungen = parseRechnungen();
@@ -254,13 +269,23 @@ async function buildArchiveFiles(now: Date): Promise<ArchiveFile[]> {
     files.push({ filename: "offene_rechnungen.csv", content: csvContent(rows) });
   }
 
-  const sumupTransactions = await fetchAllTodayTransactions();
+  const businessDate = berlinBusinessDate(now);
+  // Strict reads deliberately abort before uploading if decisions cannot be read.
+  const saved = await sources.readReconciliation(businessDate);
+  if (saved.businessDate !== businessDate) {
+    throw new Error("Stored reconciliation day does not match the archive business date");
+  }
+  const range = berlinDayBounds(now);
+  const sumupTransactions = (await sources.fetchTransactions(range))
+    .filter(transaction => berlinBusinessDate(transaction.timestamp) === businessDate)
+    .map(transaction => ({ ...transaction, paymentType: transaction.payment_type }));
   if (sumupTransactions.length > 0) {
-    const rows: string[][] = [["Zeit", "Zahlungsart", "Status", "Betrag (EUR)"]];
-    for (const transaction of sumupTransactions) {
-      rows.push([journalTime(transaction.timestamp), transaction.payment_type || "Karte", transaction.status, decimal(transaction.amount)]);
-    }
-    rows.push(["", "", "Gesamt", decimal(sumupTransactions.reduce((sum, item) => sum + item.amount, 0))]);
+    const overrides = Object.fromEntries(saved.decisions.map(decision => [decision.transactionId, decision.invoiceKey]));
+    const rows = cardReconciliationCsvRows(reconcileCards(
+      sumupTransactions,
+      rechnungen.filter(invoice => invoice.timestamp.slice(0, 10) === businessDate),
+      overrides,
+    ));
     files.push({ filename: "sumup_transaktionen.csv", content: csvContent(rows) });
   }
 
@@ -270,13 +295,14 @@ async function buildArchiveFiles(now: Date): Promise<ArchiveFile[]> {
 export async function runDailyArchiveUpload(
   now = new Date(),
   uploader: ArchiveUploader = uploadBufferToDropbox,
+  sources: DailyArchiveSources = defaultSources,
 ): Promise<string> {
   const sourcePath = getDropboxSourcePath();
   if (!sourcePath) {
     throw new Error("DROPBOX_JOURNAL_PATH is required for automatic archive uploads");
   }
 
-  const files = await buildArchiveFiles(now);
+  const files = await buildArchiveFiles(now, sources);
   const archiveName = `umsatz_monitor_${archiveTimestamp(now)}.zip`;
   const destinationPath = path.posix.join(path.posix.dirname(sourcePath), archiveName);
   await uploader(destinationPath, createZip(files, now));

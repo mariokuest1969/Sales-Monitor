@@ -1,10 +1,25 @@
 import assert from "node:assert/strict";
-import { after, describe, test } from "node:test";
+import { after, describe, test, mock } from "node:test";
+import { cardReconciliationCsvRows, invoiceKey, reconcileCards } from "@workspace/umsatz-reporting";
+import { parseRechnungen } from "../src/lib/journalParser";
+import { readCardReconciliation } from "../src/lib/cardReconciliation";
+import type { SumupTx } from "../src/routes/sumup";
 
 import {
   runDailyArchiveUpload,
   startDailyArchiveScheduler,
+  type DailyArchiveSources,
 } from "../src/lib/dailyArchive";
+
+// A missed injection must fail locally, never contact Dropbox or SumUp.
+mock.method(globalThis, "fetch", async () => {
+  throw new Error("Network access is forbidden in archive tests");
+});
+
+const noExternalData: DailyArchiveSources = {
+  fetchTransactions: async () => [],
+  readReconciliation: async businessDate => ({ businessDate, revision: 0, decisions: [] }),
+};
 
 const quietLogger = {
   info: () => undefined,
@@ -195,6 +210,7 @@ describe("daily archive safeguards", () => {
         uploadedPath = destination;
         uploadedContent = content;
       },
+      noExternalData,
     );
 
     assert.equal(destinationPath, uploadedPath);
@@ -216,5 +232,229 @@ describe("daily archive safeguards", () => {
     assert.match(entries.get("bon_feed.csv") ?? "", /"Artikel A"/);
     assert.match(entries.get("rechnungsjournal.csv") ?? "", /"Kartenzahlung"/);
     assert.match(entries.get("offene_rechnungen.csv") ?? "", /"T2"/);
+  });
+
+  test("suppresses overlapping uploads and subsequent uploads after success", async () => {
+    let attempts = 0;
+    let finish!: () => void;
+    const scheduler = startDailyArchiveScheduler({
+      now: () => new Date("2026-07-31T21:59:00Z"),
+      upload: async () => {
+        attempts++;
+        await new Promise<void>(resolve => { finish = resolve; });
+        return "test/archive.zip";
+      },
+      logger: quietLogger,
+      ...fakeTimer(),
+      startImmediately: false,
+    });
+    timers.push(scheduler);
+    const pending = scheduler.checkNow();
+    await scheduler.checkNow();
+    assert.equal(attempts, 1);
+    finish();
+    await pending;
+    await scheduler.checkNow();
+    assert.equal(attempts, 1);
+  });
+});
+
+const archiveNow = new Date("2026-07-31T21:59:12Z");
+const receipt = () => {
+  const invoice = parseRechnungen()[0];
+  assert.equal(invoice.bonNr, "bon-1");
+  assert.equal(invoice.brutto, 20);
+  return invoice;
+};
+const payment = (values: Partial<SumupTx> = {}): SumupTx => ({
+  id: "archive-payment", transaction_code: "test-code", amount: 25,
+  currency: "EUR", status: "SUCCESSFUL", timestamp: "2026-07-31T19:10:00Z",
+  payment_type: "POS", ...values,
+});
+
+async function archiveCsv(
+  payments: SumupTx[],
+  decisions: Array<{ transactionId: string; invoiceKey: string }> = [],
+  now = archiveNow,
+) {
+  let uploaded: Buffer | undefined;
+  const reads: string[] = [];
+  const ranges: Array<{ start: Date; end: Date }> = [];
+  await runDailyArchiveUpload(now, async (_, buffer) => { uploaded = buffer; }, {
+    fetchTransactions: async range => {
+      assert.ok(range);
+      ranges.push(range);
+      return payments;
+    },
+    readReconciliation: async businessDate => {
+      reads.push(businessDate);
+      return { businessDate, revision: 3, decisions };
+    },
+  });
+  assert.ok(uploaded);
+  const csv = localZipEntries(uploaded).get("sumup_transaktionen.csv");
+  // CSV values can contain quoted invoice numbers; decode rather than splitting cells.
+  const rows = csv?.replace(/^\uFEFF/, "").split("\r\n").map(line =>
+    [...line.matchAll(/"((?:[^"]|"")*)"/g)].map(match => match[1].replaceAll('""', '"')));
+  return { csv, rows, reads, ranges };
+}
+
+describe("daily archive saved card reconciliation", () => {
+  test("uses the same automatic suggestion and CSV columns as dashboard exports", async () => {
+    const tx = payment();
+    const { csv, rows, reads, ranges } = await archiveCsv([tx]);
+    const dashboardRows = cardReconciliationCsvRows(reconcileCards(
+      [{ ...tx, paymentType: tx.payment_type }], [receipt()],
+    ));
+    assert.deepEqual(rows, dashboardRows);
+    assert.ok(csv?.startsWith("\uFEFF"));
+    assert.ok(csv?.includes("\r\n"));
+    assert.deepEqual(rows?.[1], ["21:10:00", "POS", "SUCCESSFUL", "25,00", "bon-1", "T1", "20,00", "5,00", "Automatischer Vorschlag", ""]);
+    assert.deepEqual(reads, ["2026-07-31"]);
+    assert.equal(ranges[0].start.toISOString(), "2026-07-30T22:00:00.000Z");
+    assert.equal(ranges[0].end.toISOString(), "2026-07-31T22:00:00.000Z");
+  });
+
+  test("exports saved manual assignments even outside the suggestion time window", async () => {
+    const tx = payment({ timestamp: "2026-07-31T15:00:00Z", amount: 23.42 });
+    const { rows } = await archiveCsv([tx], [{ transactionId: tx.id, invoiceKey: invoiceKey(receipt()) }]);
+    assert.deepEqual(rows?.[1], ["17:00:00", "POS", "SUCCESSFUL", "23,42", "bon-1", "T1", "20,00", "3,42", "Manuell", ""]);
+    assert.deepEqual(rows?.[2], ["", "", "Gesamt", "23,42", "", "", "20,00", "3,42", "Nur zugeordnete Rechnungen / Trinkgeld", "0,00"]);
+  });
+
+  test("keeps explicit exclusions visible without invoice or tip amounts", async () => {
+    const { rows } = await archiveCsv([payment()], [{ transactionId: "archive-payment", invoiceKey: "" }]);
+    assert.deepEqual(rows?.[1], ["21:10:00", "POS", "SUCCESSFUL", "25,00", "", "", "", "", "Ausgeschlossen", ""]);
+    assert.deepEqual(rows?.[2], ["", "", "Gesamt", "25,00", "", "", "0,00", "0,00", "Nur zugeordnete Rechnungen / Trinkgeld", "0,00"]);
+    assert.deepEqual(rows?.[3], ["", "", "Nicht zugeordnet", "25,00", "", "", "", "", "1 Zahlungen", ""]);
+  });
+
+  test("marks a vanished invoice explicitly and never replaces it with an automatic match", async () => {
+    const missing = invoiceKey({ ...receipt(), bonNr: "vanished" });
+    const { rows } = await archiveCsv([payment()], [{ transactionId: "archive-payment", invoiceKey: missing }]);
+    assert.deepEqual(rows?.[1], ["21:10:00", "POS", "SUCCESSFUL", "25,00", "", "", "", "", "Gespeicherte Rechnung nicht verfügbar", ""]);
+    assert.equal(rows?.[2][6], "0,00");
+    assert.equal(rows?.[2][7], "0,00");
+  });
+
+  test("exports negative differences as shortfalls and zero differences as zero tips", async () => {
+    const decisions = [{ transactionId: "archive-payment", invoiceKey: invoiceKey(receipt()) }];
+    const shortfall = await archiveCsv([payment({ amount: 18.75 })], decisions);
+    assert.equal(shortfall.rows?.[1][7], "");
+    assert.equal(shortfall.rows?.[1][9], "-1,25");
+    assert.equal(shortfall.rows?.[2][7], "0,00");
+    assert.equal(shortfall.rows?.[2][9], "-1,25");
+    const exact = await archiveCsv([payment({ amount: 20 })], decisions);
+    assert.equal(exact.rows?.[1][7], "0,00");
+    assert.equal(exact.rows?.[1][9], "");
+  });
+
+  test("leaves competing payments and unmatched payments out of invoice/tip totals", async () => {
+    const { rows } = await archiveCsv([
+      payment(), payment({ id: "competing", amount: 22 }),
+      payment({ id: "unmatched", timestamp: "2026-07-31T15:00:00Z", amount: 100 }),
+    ]);
+    assert.equal(rows?.filter(row => row[8] === "Nicht zugeordnet").length, 3);
+    assert.equal(rows?.at(-2)?.[3], "147,00");
+    assert.equal(rows?.at(-2)?.[6], "0,00");
+    assert.equal(rows?.at(-2)?.[7], "0,00");
+    assert.equal(rows?.at(-1)?.[3], "147,00");
+  });
+
+  test("reserves manually assigned invoices against automatic reuse", async () => {
+    const { rows } = await archiveCsv(
+      [payment(), payment({ id: "manual", timestamp: "2026-07-31T15:00:00Z" })],
+      [{ transactionId: "manual", invoiceKey: invoiceKey(receipt()) }],
+    );
+    assert.equal(rows?.filter(row => row[4] === "bon-1").length, 1);
+    assert.equal(rows?.at(-2)?.[6], "20,00");
+    assert.equal(rows?.at(-2)?.[7], "5,00");
+    assert.equal(rows?.at(-1)?.[3], "25,00");
+  });
+
+  test("reads the archived Berlin day, not today or the UTC calendar day", async () => {
+    const { rows, reads, ranges } = await archiveCsv([
+      payment({ timestamp: "2026-07-30T22:05:00Z" }),
+      payment({ id: "previous", timestamp: "2026-07-30T21:59:00Z" }),
+      payment({ id: "next", timestamp: "2026-07-31T22:00:00Z" }),
+    ], [], new Date("2026-07-30T22:30:00Z"));
+    assert.deepEqual(reads, ["2026-07-31"]);
+    assert.equal(ranges[0].start.toISOString(), "2026-07-30T22:00:00.000Z");
+    assert.equal(rows?.length, 4);
+    assert.equal(rows?.[1][0], "00:05:00");
+    assert.equal(rows?.[1][8], "Nicht zugeordnet");
+  });
+
+  test("does not match another day's saved invoice and uses winter boundaries", async () => {
+    const { rows, reads, ranges } = await archiveCsv(
+      [payment({ timestamp: "2026-12-01T20:10:00Z" })],
+      [{ transactionId: "archive-payment", invoiceKey: invoiceKey(receipt()) }],
+      new Date("2026-12-01T22:59:00Z"),
+    );
+    assert.deepEqual(reads, ["2026-12-01"]);
+    assert.equal(ranges[0].start.toISOString(), "2026-11-30T23:00:00.000Z");
+    assert.equal(ranges[0].end.toISOString(), "2026-12-01T23:00:00.000Z");
+    assert.equal(rows?.[1][8], "Gespeicherte Rechnung nicht verfügbar");
+    assert.equal(rows?.[1][7], "");
+  });
+
+  test("no payments still produces the existing archive files without an empty SumUp file", async () => {
+    const { csv, reads } = await archiveCsv([]);
+    assert.equal(csv, undefined);
+    assert.deepEqual(reads, ["2026-07-31"]);
+  });
+
+  test("unreadable, unavailable or wrong-day decisions abort before uploading", async () => {
+    // Exercise the real strict decoder without reading any live database rows.
+    const corruptDatabase = {
+      select: () => ({
+        from: () => ({
+          where: () => ({ limit: async () => [{ encryptedValue: "corrupt-test-only" }] }),
+        }),
+      }),
+    } as unknown as Parameters<typeof readCardReconciliation>[1];
+    for (const readReconciliation of [
+      async (day: string) => readCardReconciliation(day, corruptDatabase),
+      async () => { throw new Error("simulated database outage"); },
+      async () => ({ businessDate: "1999-01-01", revision: 0, decisions: [] }),
+    ]) {
+      let uploads = 0;
+      let paymentReads = 0;
+      await assert.rejects(runDailyArchiveUpload(archiveNow, async () => { uploads++; }, {
+        fetchTransactions: async () => { paymentReads++; return [payment()]; },
+        readReconciliation,
+      }));
+      assert.equal(uploads, 0);
+      assert.equal(paymentReads, 0);
+    }
+  });
+
+  test("failed strict reads can retry successfully without bypassing scheduler safeguards", async () => {
+    let reads = 0;
+    let uploads = 0;
+    const scheduler = startDailyArchiveScheduler({
+      now: () => archiveNow,
+      upload: now => runDailyArchiveUpload(now, async () => { uploads++; }, {
+        fetchTransactions: async () => [payment()],
+        readReconciliation: async businessDate => {
+          reads++;
+          if (reads === 1) throw new Error("simulated unreadable decisions");
+          return { businessDate, revision: 1, decisions: [{ transactionId: "archive-payment", invoiceKey: "" }] };
+        },
+      }),
+      logger: quietLogger,
+      ...fakeTimer(),
+      startImmediately: false,
+    });
+    try {
+      await scheduler.checkNow();
+      assert.equal(uploads, 0);
+      await scheduler.checkNow();
+      await scheduler.checkNow();
+      assert.equal(uploads, 1);
+      assert.equal(reads, 2);
+    } finally {
+      scheduler.stop();
+    }
   });
 });

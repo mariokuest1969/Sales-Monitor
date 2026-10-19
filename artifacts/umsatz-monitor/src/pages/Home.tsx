@@ -4,7 +4,7 @@ import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthS
 import { useQueryClient } from "@tanstack/react-query";
 import { formatEur, formatNum, formatPercent, formatTime, formatMinutes } from "@/lib/format";
 import { filterBonFeed } from "@/lib/bonFeed";
-import { formatCardTime, invoiceKey, reconcileCards } from "@/lib/cardReconciliation";
+import { formatCardTime, invoiceKey, reconcileCards, cardReconciliationCsvRows } from "@/lib/cardReconciliation";
 import { useCardDecisions } from "@/hooks/useCardDecisions";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -434,18 +434,7 @@ export default function Home() {
   // --- CSV export helpers ---
   function getSumupCsvRows(): string[][] {
     if (!savedCardDecisions.ready) throw new Error("Gespeicherte Rechnungszuordnungen sind noch nicht geladen.");
-    const euro = (value: number | null) => value === null ? "" : value.toFixed(2).replace(".", ",");
-    const rows: string[][] = [["Zeit (Berlin)", "Zahlungsart", "Status", "Kartenbetrag (EUR)", "Rechnung", "Tisch", "Rechnungsbetrag (EUR)", "Trinkgeld (EUR)", "Zuordnung", "Fehlbetrag (EUR)"]];
-    for (const { tx, invoice, tip, automatic, difference } of cardReconciliation.rows) {
-      rows.push([formatCardTime(tx.timestamp), tx.paymentType ?? "Karte", tx.status, euro(tx.amount),
-        invoice?.bonNr ?? "", invoice?.tableId ?? "", euro(invoice?.brutto ?? null), euro(tip),
-        invoice ? automatic ? "Automatischer Vorschlag" : "Manuell" : "Nicht zugeordnet",
-        euro(difference !== null && difference < 0 ? difference : null)]);
-    }
-    rows.push(["", "", "Gesamt", euro(sumupData?.totalAmount ?? 0), "", "", euro(cardReconciliation.invoiceTotal),
-      euro(cardReconciliation.tipTotal), "Nur zugeordnete Rechnungen / Trinkgeld", euro(cardReconciliation.shortfallTotal)]);
-    rows.push(["", "", "Nicht zugeordnet", euro(cardReconciliation.unmatchedTotal), "", "", "", "", `${cardReconciliation.unmatchedCount} Zahlungen`, ""]);
-    return rows;
+    return cardReconciliationCsvRows(cardReconciliation);
   }
 
   function exportSumupCsv() {
