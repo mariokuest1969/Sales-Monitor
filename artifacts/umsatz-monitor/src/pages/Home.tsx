@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { revenueCsvRows, revenueShares } from "@workspace/umsatz-reporting";
+import { revenueCsvRows, revenueShares, berlinBusinessDate, isEligibleCardPayment } from "@workspace/umsatz-reporting";
 import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, useGetOffeneRechnungen, useUpdateSumupApiKey, useStartDropboxOAuth, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatEur, formatNum, formatPercent, formatTime, formatMinutes } from "@/lib/format";
 import { filterBonFeed } from "@/lib/bonFeed";
 import { formatCardTime, invoiceKey, reconcileCards } from "@/lib/cardReconciliation";
+import { useCardDecisions } from "@/hooks/useCardDecisions";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ExternalLink, ArrowUpDown, Download, BookOpen, XCircle, KeyRound, Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
@@ -169,7 +170,8 @@ function formatArchiveTimestamp(date: Date): string {
 export default function Home() {
   const queryClient = useQueryClient();
   const [bonSort, setBonSort] = useState<BonSort>("zeit");
-  const [cardInvoiceOverrides, setCardInvoiceOverrides] = useState<Record<string, string>>({});
+  const savedCardDecisions = useCardDecisions();
+  const cardInvoiceOverrides = savedCardDecisions.overrides;
   const [showTablesWithoutInvoice, setShowTablesWithoutInvoice] = useState(true);
   const [bulkExporting, setBulkExporting] = useState(false);
   const [apiKeyDialogOpen, setApiKeyDialogOpen] = useState(false);
@@ -431,6 +433,7 @@ export default function Home() {
 
   // --- CSV export helpers ---
   function getSumupCsvRows(): string[][] {
+    if (!savedCardDecisions.ready) throw new Error("Gespeicherte Rechnungszuordnungen sind noch nicht geladen.");
     const euro = (value: number | null) => value === null ? "" : value.toFixed(2).replace(".", ",");
     const rows: string[][] = [["Zeit (Berlin)", "Zahlungsart", "Status", "Kartenbetrag (EUR)", "Rechnung", "Tisch", "Rechnungsbetrag (EUR)", "Trinkgeld (EUR)", "Zuordnung", "Fehlbetrag (EUR)"]];
     for (const { tx, invoice, tip, automatic, difference } of cardReconciliation.rows) {
@@ -446,6 +449,7 @@ export default function Home() {
   }
 
   function exportSumupCsv() {
+    if (!savedCardDecisions.ready) return;
     downloadCsv("sumup_transaktionen.csv", getSumupCsvRows());
   }
 
@@ -641,7 +645,7 @@ export default function Home() {
   }
 
   function exportAllCsv() {
-    if (bulkExporting) return;
+    if (bulkExporting || (sumupAuth?.connected && (sumupData?.transactions ?? []).length > 0 && !savedCardDecisions.ready)) return;
     setBulkExporting(true);
 
     const files: CsvFile[] = [];
@@ -808,7 +812,7 @@ export default function Home() {
           </Dialog>
           <button
             onClick={exportAllCsv}
-            disabled={bulkExporting}
+            disabled={bulkExporting || (sumupAuth?.connected && (sumupData?.transactions ?? []).length > 0 && !savedCardDecisions.ready)}
             className="flex items-center gap-2 text-sm font-medium text-primary-foreground bg-primary hover:bg-primary/90 disabled:opacity-60 disabled:cursor-wait px-3 py-1.5 rounded-md transition-colors"
             title="Alle aktuell verfügbaren CSV-Dateien als ZIP herunterladen"
           >
@@ -1233,6 +1237,7 @@ export default function Home() {
                 {sumupAuth?.connected && (sumupData?.transactions ?? []).length > 0 && (
                   <button
                     onClick={exportSumupCsv}
+                    disabled={!savedCardDecisions.ready}
                     className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-muted/30 hover:bg-muted/50 border border-border/50 px-2.5 py-1.5 rounded-md transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -1273,7 +1278,8 @@ export default function Home() {
                   </div>
                 </div>
 
-                {(sumupData?.transactions ?? []).length > 0 && (
+                {savedCardDecisions.notice}
+                {savedCardDecisions.ready && (sumupData?.transactions ?? []).length > 0 && (
                   <div className="border border-border/40 rounded-lg overflow-hidden">
                     <div className="bg-muted/10 px-3 py-2 text-xs font-medium text-muted-foreground border-b border-border/40">
                       Transaktions-Journal
@@ -1282,7 +1288,6 @@ export default function Home() {
                       Automatische Vorschläge: Kartenzahlung, gleicher Tag, maximal 10 Minuten Zeitabstand und passender Betrag.
                       Ohne gemeinsame Rechnungs-ID bitte prüfen. Jede Rechnung wird nur einmal verwendet.
                       Trinkgeld = Kartenbetrag − Rechnungsbetrag, nur bei zugeordneten Zahlungen.
-                      Manuelle Auswahl gilt bis zum Neuladen. Keine automatische Zuordnung von Teilzahlungen.
                     </p>
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[720px] text-sm">
@@ -1314,20 +1319,16 @@ export default function Home() {
                                 <select
                                   aria-label={`Rechnung für Kartenzahlung ${tx.id}`}
                                   value={cardInvoiceOverrides[tx.id] ?? "__auto"}
-                                  onChange={event => {
-                                    const value = event.target.value;
-                                    setCardInvoiceOverrides(previous => {
-                                      const next = { ...previous };
-                                      if (value === "__auto") delete next[tx.id];
-                                      else next[tx.id] = value;
-                                      return next;
-                                    });
-                                  }}
+                                  disabled={!savedCardDecisions.ready || savedCardDecisions.busy || !isEligibleCardPayment(tx) || berlinBusinessDate(tx.timestamp) !== berlinBusinessDate()}
+                                  onChange={event => savedCardDecisions.requestDecision(tx.id, event.target.value)}
                                   className="mt-1 w-full max-w-[270px] rounded border border-border bg-card px-2 py-1 text-xs text-foreground"
                                 >
                                   <option value="__auto">Automatisch suchen</option>
                                   <option value="">Nicht zuordnen</option>
-                                  {rechnungen.filter(r => r.bonNr.trim() && r.brutto > 0).map(r => {
+                                  {cardInvoiceOverrides[tx.id] && !rechnungen.some(r => invoiceKey(r) === cardInvoiceOverrides[tx.id]) && (
+                                    <option value={cardInvoiceOverrides[tx.id]}>Gespeicherte Rechnung derzeit nicht verfügbar</option>
+                                  )}
+                                  {rechnungen.filter(r => r.bonNr.trim() && r.brutto > 0 && r.timestamp.slice(0, 10) === berlinBusinessDate(tx.timestamp)).map(r => {
                                     const key = invoiceKey(r);
                                     const usedElsewhere = cardReconciliation.rows.some(row => row.tx.id !== tx.id && row.invoice && invoiceKey(row.invoice) === key);
                                     return (

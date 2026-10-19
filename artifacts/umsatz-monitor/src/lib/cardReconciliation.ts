@@ -1,3 +1,6 @@
+import { invoiceKey, berlinBusinessDate, isEligibleCardPayment } from "@workspace/umsatz-reporting";
+export { invoiceKey } from "@workspace/umsatz-reporting";
+
 export interface CardPayment {
   id: string;
   amount: number;
@@ -14,9 +17,6 @@ export interface CardInvoice {
   paymentType: string;
   brutto: number;
 }
-
-export const invoiceKey = (invoice: CardInvoice): string =>
-  JSON.stringify([invoice.bonNr, invoice.tableId, invoice.timestamp]);
 
 const cents = (amount: number): number => Math.round(amount * 100);
 const berlinParts = new Intl.DateTimeFormat("sv-SE", {
@@ -55,14 +55,13 @@ export function reconcileCards<T extends CardPayment, R extends CardInvoice>(
   const byKey = new Map(availableInvoices.map(r => [invoiceKey(r), r]));
   const assigned = new Map<string, R>();
   const used = new Set<string>();
-  const eligible = (tx: T) => tx.status === "SUCCESSFUL" && tx.currency === "EUR"
-    && Number.isFinite(tx.amount) && tx.amount > 0 && !/cash|bar|refund/i.test(tx.paymentType ?? "");
+  const eligible = isEligibleCardPayment;
 
   for (const tx of payments) {
     const key = overrides[tx.id];
     if (!key || !eligible(tx) || used.has(key)) continue;
     const invoice = byKey.get(key);
-    if (invoice) {
+    if (invoice && invoice.timestamp.slice(0, 10) === berlinBusinessDate(tx.timestamp)) {
       assigned.set(tx.id, invoice);
       used.add(key);
     }

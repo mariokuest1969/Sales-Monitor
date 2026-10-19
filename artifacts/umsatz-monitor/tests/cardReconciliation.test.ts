@@ -100,3 +100,8 @@ test("empty inputs are safe", () => {
   assert.equal(result.invoiceTotal, 0);
   assert.equal(result.unmatchedCount, 0);
 });
+
+test("saved manual assignments cannot bypass the same-day rule", () => {
+  const foreign = invoice({ timestamp: "2026-07-30T21:10:00Z" });
+  assert.equal(reconcileCards([payment()], [foreign], { "tx-1": invoiceKey(foreign) }).unmatchedCount, 1);
+});

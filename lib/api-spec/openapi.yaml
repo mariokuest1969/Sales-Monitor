@@ -100,6 +100,48 @@ paths:
               schema:
                 $ref: "#/components/schemas/SumupSummary"
 
+  /card-reconciliation:
+    get:
+      operationId: getCardReconciliation
+      tags: [umsatz]
+      summary: Gespeicherte Rechnungszuordnungen des aktuellen Berliner Geschäftstags
+      responses:
+        "200":
+          description: Gemeinsamer Abgleich
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardReconciliation"
+        "500":
+          description: Gespeicherter Abgleich nicht lesbar
+    put:
+      operationId: updateCardReconciliation
+      tags: [umsatz]
+      summary: Eine Zuordnung, einen Ausschluss oder automatische Suche speichern
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardReconciliationUpdate"
+      responses:
+        "200":
+          description: Gespeicherter Abgleich
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardReconciliation"
+        "400":
+          description: Ungültige Zahlung, Rechnung oder Fremdtag
+        "401":
+          description: Falsches Admin-Passwort
+        "409":
+          description: Veraltete Version oder Rechnung bereits vergeben
+        "429":
+          description: Zu viele Passwortversuche
+        "500":
+          description: Abgleich konnte nicht gespeichert werden
+
   /admin/sumup-api-key:
     put:
       operationId: updateSumupApiKey
@@ -223,6 +265,37 @@ paths:
 
 components:
   schemas:
+    CardDecision:
+      type: object
+      required: [transactionId, invoiceKey]
+      properties:
+        transactionId: { type: string, minLength: 1, maxLength: 200 }
+        invoiceKey:
+          type: string
+          maxLength: 1000
+          description: Leere Zeichenfolge bedeutet explizit nicht zuordnen
+    CardReconciliation:
+      type: object
+      required: [businessDate, revision, decisions]
+      properties:
+        businessDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        revision: { type: integer, minimum: 0 }
+        decisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CardDecision"
+    CardReconciliationUpdate:
+      type: object
+      required: [adminPassword, businessDate, revision, transactionId, invoiceKey]
+      properties:
+        adminPassword: { type: string, minLength: 1, maxLength: 1024 }
+        businessDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        revision: { type: integer, minimum: 0 }
+        transactionId: { type: string, minLength: 1, maxLength: 200 }
+        invoiceKey:
+          type: [string, "null"]
+          maxLength: 1000
+          description: null stellt automatische Suche wieder her; leer schließt aus
     HealthStatus:
       type: object
       properties:

@@ -21,7 +21,7 @@ function encryptionKey(): Buffer {
   return scryptSync(secret, ENCRYPTION_SALT, 32);
 }
 
-function encrypt(value: string): string {
+export function encrypt(value: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
   const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
@@ -33,7 +33,7 @@ function encrypt(value: string): string {
   ].join(".");
 }
 
-function decrypt(value: string): string {
+export function decrypt(value: string): string {
   const [version, iv, authTag, ciphertext] = value.split(".");
   if (version !== "v1" || !iv || !authTag || !ciphertext) {
     throw new Error("Unsupported encrypted SumUp API key format");

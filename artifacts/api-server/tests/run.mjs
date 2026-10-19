@@ -10,8 +10,10 @@ const testFiles = [
   "dailyArchive.test.ts",
   "dropboxCredentials.test.ts",
   "revenueReporting.test.ts",
+  "cardReconciliation.test.ts",
+  "../../umsatz-monitor/tests/cardReconciliation.test.ts",
 ];
-const outputFiles = testFiles.map((file) => path.join(testsDir, `.${file.replace(/\.ts$/, ".cjs")}`));
+const outputFiles = testFiles.map((file, index) => path.join(testsDir, `.test-${index}.cjs`));
 const sourceFixture = path.join(testsDir, "dailyArchive.fixture.txt");
 const cacheFile = path.join(os.tmpdir(), "rocJournalTemp_dropbox.txt");
 const dropboxPath = path.join(os.tmpdir(), "umsatz-monitor-test", "journal.txt");

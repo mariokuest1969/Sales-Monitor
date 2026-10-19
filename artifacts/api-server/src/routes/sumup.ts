@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { berlinDayBounds } from "@workspace/umsatz-reporting";
 import { UpdateSumupApiKeyBody, UpdateSumupApiKeyResponse } from "@workspace/api-zod";
 import {
   getSumupApiKey,
@@ -66,10 +67,7 @@ export async function fetchAllTodayTransactions(): Promise<SumupTx[]> {
   const apiKey = await getSumupApiKey();
   if (!apiKey) return [];
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
+  const { start: today, end: tomorrow } = berlinDayBounds();
 
   const all: SumupTx[] = [];
   let oldestRef: string | undefined;
@@ -87,14 +85,14 @@ export async function fetchAllTodayTransactions(): Promise<SumupTx[]> {
       `https://api.sumup.com/v0.1/me/transactions/history?${params}`,
       { headers: { Authorization: `Bearer ${apiKey}` } }
     );
-    if (!res.ok) break;
+    if (!res.ok) throw new Error(`SumUp transaction history returned ${res.status}`);
 
     const data = await res.json() as { items?: SumupTx[] };
     const items = (data.items ?? []).filter((t: SumupTx) => t.status === "SUCCESSFUL");
     all.push(...items);
     if ((data.items ?? []).length < 100) break;
 
-    const last = items[items.length - 1];
+    const last = data.items?.at(-1);
     if (!last?.transaction_code) break;
     oldestRef = last.transaction_code;
   }
