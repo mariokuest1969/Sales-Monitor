@@ -63,11 +63,11 @@ export interface SumupTx {
   payment_type: string;
 }
 
-export async function fetchAllTodayTransactions(): Promise<SumupTx[]> {
+export async function fetchAllTodayTransactions(range = berlinDayBounds()): Promise<SumupTx[]> {
   const apiKey = await getSumupApiKey();
   if (!apiKey) return [];
 
-  const { start: today, end: tomorrow } = berlinDayBounds();
+  const { start: today, end: tomorrow } = range;
 
   const all: SumupTx[] = [];
   let oldestRef: string | undefined;

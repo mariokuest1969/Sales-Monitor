@@ -2,6 +2,7 @@
 - [Dropbox upload capability](dropbox-upload-scope.md) — visible OAuth scopes may omit write even when temporary-link uploads work; verify with a safe real upload
 - [Dropbox OAuth callback](dropbox-oauth-callback.md) — use the configured production URL and encrypted one-time DB state for the authorization-code flow
 - [Archive test isolation](archive-test-isolation.md) — daily archive tests must exclude live integration credentials so real transactions cannot change fixture ZIP contents
+- [Monthly Dropbox control archive](monthly-dropbox-control-archive.md) — monthly CSVs are append-only audit records; corrections are versions and pending writes must survive outages
 - [API test bundling](api-test-bundling.md) — keep bundled Node API tests on CommonJS; pg dynamic requires fail in ESM bundles
 - [VAT share basis](vat-share-basis.md) — 7% and 19% shares use only taxable gross; vouchers and 0% items never reduce or dilute the 100% split
 - [Card reconciliation basis](card-reconciliation-basis.md) — tips compare card payments with payable invoice totals, not the taxable sales split; uncertain matches are suggestions

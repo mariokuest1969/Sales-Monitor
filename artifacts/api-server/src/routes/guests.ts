@@ -2,6 +2,7 @@ import { Router } from "express";
 import fs from "fs";
 import { logger } from "../lib/logger";
 import { uploadBufferToDropbox } from "../lib/dropboxUpload";
+import { captureMonthlyJournal } from "../lib/monthlyArchiveSnapshot";
 
 const router = Router();
 
@@ -56,6 +57,7 @@ router.post("/guests/log", async (req, res) => {
   try {
     ensureHeader();
     fs.appendFileSync(LOG_FILE, line, "utf8");
+    if (process.env.NODE_ENV === "production") await captureMonthlyJournal();
     const csvContent = fs.readFileSync(LOG_FILE, "utf8");
     syncToDropbox(csvContent).catch(() => {});
     res.json({ ok: true, timestamp });
@@ -68,6 +70,8 @@ router.post("/guests/log", async (req, res) => {
 // Reset: overwrite local file with header only, sync empty CSV to Dropbox
 router.post("/guests/reset", async (req, res) => {
   try {
+    // Retain every currently available confirmation before the operational log is reset.
+    if (process.env.NODE_ENV === "production") await captureMonthlyJournal();
     fs.writeFileSync(LOG_FILE, CSV_HEADER, "utf8");
     syncToDropbox(CSV_HEADER).catch(() => {});
     logger.info("Guests log reset");

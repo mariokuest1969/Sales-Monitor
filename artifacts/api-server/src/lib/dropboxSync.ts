@@ -15,7 +15,7 @@ import {
 
 const DROPBOX_PATH = process.env["DROPBOX_JOURNAL_PATH"];
 const SYNC_INTERVAL_MS = 10_000;
-const LOCAL_CACHE = path.join(os.tmpdir(), "rocJournalTemp_dropbox.txt");
+const LOCAL_CACHE = process.env["DROPBOX_CACHE_FILE"] ?? path.join(os.tmpdir(), "rocJournalTemp_dropbox.txt");
 
 export function getDropboxCachePath(): string | null {
   if (!DROPBOX_PATH) return null;
@@ -100,7 +100,7 @@ export async function syncDropboxJournalOnce(): Promise<boolean> {
   }
 }
 
-export function startDropboxSync(): void {
+export function startDropboxSync(onSynced?: () => Promise<void>): void {
   if (!DROPBOX_PATH) {
     logger.info("DROPBOX_JOURNAL_PATH not set — using local file path");
     return;
@@ -108,11 +108,14 @@ export function startDropboxSync(): void {
 
   logger.info({ dropboxPath: DROPBOX_PATH }, "Starting Dropbox journal sync");
 
-  // Initial sync immediately
-  syncDropboxJournalOnce().catch((err) => logger.error({ err }, "Initial Dropbox sync failed"));
+  const sync = async () => {
+    if (await syncDropboxJournalOnce() && onSynced) await onSynced();
+  };
+  // Capture successful journal snapshots before later polling can replace the local cache.
+  sync().catch((err) => logger.error({ err }, "Initial Dropbox sync or archive capture failed"));
 
   // Then sync every 10 s
   setInterval(() => {
-    syncDropboxJournalOnce().catch((err) => logger.warn({ err }, "Periodic Dropbox sync failed"));
+    sync().catch((err) => logger.warn({ err }, "Periodic Dropbox sync or archive capture failed"));
   }, SYNC_INTERVAL_MS);
 }

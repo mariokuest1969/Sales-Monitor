@@ -9,19 +9,23 @@ const testsDir = path.dirname(fileURLToPath(import.meta.url));
 const testFiles = [
   "dailyArchive.test.ts",
   "dropboxCredentials.test.ts",
+  "monthlyArchive.test.ts",
   "revenueReporting.test.ts",
   "cardReconciliation.test.ts",
   "../../umsatz-monitor/tests/cardReconciliation.test.ts",
 ];
 const outputFiles = testFiles.map((file, index) => path.join(testsDir, `.test-${index}.cjs`));
 const sourceFixture = path.join(testsDir, "dailyArchive.fixture.txt");
-const cacheFile = path.join(os.tmpdir(), "rocJournalTemp_dropbox.txt");
-const dropboxPath = path.join(os.tmpdir(), "umsatz-monitor-test", "journal.txt");
+const isolatedDir = fs.mkdtempSync(path.join(os.tmpdir(), "umsatz-monitor-test-"));
+const cacheFile = path.join(isolatedDir, "cache.txt");
+const dropboxPath = path.join(isolatedDir, "journal.txt");
 
 fs.mkdirSync(path.dirname(dropboxPath), { recursive: true });
 fs.copyFileSync(sourceFixture, cacheFile);
 process.env["NODE_ENV"] = "production";
 process.env["DROPBOX_JOURNAL_PATH"] = dropboxPath;
+process.env["DROPBOX_CACHE_FILE"] = cacheFile;
+process.env["GUESTS_LOG_FILE"] = path.join(isolatedDir, "guests.csv");
 process.env["DISABLE_STORED_APP_SETTINGS"] = "1";
 delete process.env["SUMUP_API_KEY"];
 
