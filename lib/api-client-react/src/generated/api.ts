@@ -512,7 +512,7 @@ export const getGetSumupAuthStatusQueryKey = () => {
     }
 
 
-export const getGetSumupAuthStatusQueryOptions = <TData = Awaited<ReturnType<typeof getSumupAuthStatus>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSumupAuthStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetSumupAuthStatusQueryOptions = <TData = Awaited<ReturnType<typeof getSumupAuthStatus>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSumupAuthStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -531,10 +531,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetSumupAuthStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getSumupAuthStatus>>>
-export type GetSumupAuthStatusQueryError = ErrorType<unknown>
+export type GetSumupAuthStatusQueryError = ErrorType<void>
 
 
-export function useGetSumupAuthStatus<TData = Awaited<ReturnType<typeof getSumupAuthStatus>>, TError = ErrorType<unknown>>(
+export function useGetSumupAuthStatus<TData = Awaited<ReturnType<typeof getSumupAuthStatus>>, TError = ErrorType<void>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSumupAuthStatus>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSumupAuthStatus>>,
@@ -544,7 +544,7 @@ export function useGetSumupAuthStatus<TData = Awaited<ReturnType<typeof getSumup
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSumupAuthStatus<TData = Awaited<ReturnType<typeof getSumupAuthStatus>>, TError = ErrorType<unknown>>(
+export function useGetSumupAuthStatus<TData = Awaited<ReturnType<typeof getSumupAuthStatus>>, TError = ErrorType<void>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSumupAuthStatus>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSumupAuthStatus>>,
@@ -554,7 +554,7 @@ export function useGetSumupAuthStatus<TData = Awaited<ReturnType<typeof getSumup
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSumupAuthStatus<TData = Awaited<ReturnType<typeof getSumupAuthStatus>>, TError = ErrorType<unknown>>(
+export function useGetSumupAuthStatus<TData = Awaited<ReturnType<typeof getSumupAuthStatus>>, TError = ErrorType<void>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSumupAuthStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -562,7 +562,7 @@ export function useGetSumupAuthStatus<TData = Awaited<ReturnType<typeof getSumup
  * @summary SumUp Verbindungsstatus
  */
 
-export function useGetSumupAuthStatus<TData = Awaited<ReturnType<typeof getSumupAuthStatus>>, TError = ErrorType<unknown>>(
+export function useGetSumupAuthStatus<TData = Awaited<ReturnType<typeof getSumupAuthStatus>>, TError = ErrorType<void>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSumupAuthStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -613,7 +613,7 @@ export const getGetSumupTransactionsQueryKey = () => {
     }
 
 
-export const getGetSumupTransactionsQueryOptions = <TData = Awaited<ReturnType<typeof getSumupTransactions>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSumupTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetSumupTransactionsQueryOptions = <TData = Awaited<ReturnType<typeof getSumupTransactions>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSumupTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -632,10 +632,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetSumupTransactionsQueryResult = NonNullable<Awaited<ReturnType<typeof getSumupTransactions>>>
-export type GetSumupTransactionsQueryError = ErrorType<unknown>
+export type GetSumupTransactionsQueryError = ErrorType<void>
 
 
-export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSumupTransactions>>, TError = ErrorType<unknown>>(
+export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSumupTransactions>>, TError = ErrorType<void>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSumupTransactions>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSumupTransactions>>,
@@ -645,7 +645,7 @@ export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSum
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSumupTransactions>>, TError = ErrorType<unknown>>(
+export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSumupTransactions>>, TError = ErrorType<void>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSumupTransactions>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSumupTransactions>>,
@@ -655,7 +655,7 @@ export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSum
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSumupTransactions>>, TError = ErrorType<unknown>>(
+export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSumupTransactions>>, TError = ErrorType<void>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSumupTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -663,7 +663,7 @@ export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSum
  * @summary SumUp Transaktionen heute
  */
 
-export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSumupTransactions>>, TError = ErrorType<unknown>>(
+export function useGetSumupTransactions<TData = Awaited<ReturnType<typeof getSumupTransactions>>, TError = ErrorType<void>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSumupTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

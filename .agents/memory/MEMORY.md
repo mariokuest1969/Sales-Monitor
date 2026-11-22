@@ -6,6 +6,7 @@
 - [API test bundling](api-test-bundling.md) — keep bundled Node API tests on CommonJS; pg dynamic requires fail in ESM bundles
 - [VAT share basis](vat-share-basis.md) — 7% and 19% shares use only taxable gross; vouchers and 0% items never reduce or dilute the 100% split
 - [Card reconciliation basis](card-reconciliation-basis.md) — tips compare card payments with payable invoice totals, not the taxable sales split; uncertain matches are suggestions
+- [SumUp availability](sumup-availability.md) — unavailable credential reads are not missing configuration; preserve same-day financial snapshots without inventing new matches
 - [pnpm security auto-fix](pnpm-security-autofix.md) — audit fixes rewrite shared workspace constraints but still need consolidation, installation, and lockfile verification
 - [Decision storage safety](decision-storage-safety.md) — financial decisions need strict, non-destructive reads rather than credential fallback behavior
 - [Code generation compatibility](codegen-compatibility.md) — generator defaults can mismatch installed dependency majors; set compatibility explicitly

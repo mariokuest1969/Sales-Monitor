@@ -86,6 +86,8 @@ export const GetSumupAuthStatusResponse = zod.object({
  * @summary SumUp Transaktionen heute
  */
 export const GetSumupTransactionsResponse = zod.object({
+  "businessDate": zod.string().optional().describe('Berliner Geschäftstag der abgefragten Zahlungen'),
+  "fetchedAt": zod.string().optional().describe('Zeitpunkt der vollständig abgeschlossenen Abfrage'),
   "connected": zod.boolean(),
   "totalAmount": zod.number(),
   "count": zod.number().int(),

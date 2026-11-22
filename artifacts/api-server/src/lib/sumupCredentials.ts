@@ -9,6 +9,7 @@ import {
 import { eq } from "drizzle-orm";
 import { appSettingsTable, db } from "@workspace/db";
 import { logger } from "./logger";
+import { createSingleFlightCache } from "./singleFlightCache";
 
 const SETTING_KEY = "sumup_api_key";
 const ENCRYPTION_SALT = "umsatz-monitor-sumup-api-key";
@@ -101,10 +102,26 @@ export async function deleteEncryptedSetting(settingKey: string): Promise<void> 
   await db.delete(appSettingsTable).where(eq(appSettingsTable.key, settingKey));
 }
 
+export async function readStoredSumupApiKey(
+  database: Pick<typeof db, "select"> = db,
+): Promise<string | null> {
+  if (process.env["DISABLE_STORED_APP_SETTINGS"] === "1") return process.env["SUMUP_API_KEY"] ?? null;
+  const [setting] = await database.select({ encryptedValue: appSettingsTable.encryptedValue })
+    .from(appSettingsTable).where(eq(appSettingsTable.key, SETTING_KEY)).limit(1);
+  // Missing storage is different from unavailable/unreadable storage. Never
+  // switch credentials or delete a value because a database read failed.
+  return setting ? decrypt(setting.encryptedValue) : process.env["SUMUP_API_KEY"] ?? null;
+}
+const sumupKeyCache = createSingleFlightCache(readStoredSumupApiKey);
+
+export const invalidateSumupApiKeyCache = () => sumupKeyCache.clear();
+
 export async function getSumupApiKey(): Promise<string | null> {
-  return getEncryptedSetting(SETTING_KEY, process.env["SUMUP_API_KEY"] ?? null);
+  return sumupKeyCache.get();
 }
 
 export async function saveSumupApiKey(apiKey: string): Promise<Date> {
-  return saveEncryptedSetting(SETTING_KEY, apiKey);
+  const updatedAt = await saveEncryptedSetting(SETTING_KEY, apiKey);
+  sumupKeyCache.set(apiKey);
+  return updatedAt;
 }

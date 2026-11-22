@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { revenueCsvRows, revenueShares, berlinBusinessDate, isEligibleCardPayment } from "@workspace/umsatz-reporting";
-import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetSumupAuthStatus, useGetSumupTransactions, useGetRechnungen, useGetOffeneRechnungen, useUpdateSumupApiKey, useStartDropboxOAuth, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
+import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetRechnungen, useGetOffeneRechnungen, useUpdateSumupApiKey, useStartDropboxOAuth, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatEur, formatNum, formatPercent, formatTime, formatMinutes } from "@/lib/format";
 import { filterBonFeed } from "@/lib/bonFeed";
 import { formatCardTime, invoiceKey, reconcileCards, cardReconciliationCsvRows } from "@/lib/cardReconciliation";
 import { useCardDecisions } from "@/hooks/useCardDecisions";
+import { useSumupLiveData } from "@/hooks/useSumupLiveData";
 import { InvoiceAssignment } from "@/components/InvoiceAssignment";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -172,7 +173,10 @@ function formatArchiveTimestamp(date: Date): string {
 export default function Home() {
   const queryClient = useQueryClient();
   const [bonSort, setBonSort] = useState<BonSort>("zeit");
-  const savedCardDecisions = useCardDecisions();
+  const sumup = useSumupLiveData();
+  const sumupAuth = sumup.auth;
+  const sumupData = sumup.data;
+  const savedCardDecisions = useCardDecisions(sumup.businessDate);
   const cardInvoiceOverrides = savedCardDecisions.overrides;
   const [showTablesWithoutInvoice, setShowTablesWithoutInvoice] = useState(true);
   const [bulkExporting, setBulkExporting] = useState(false);
@@ -234,18 +238,6 @@ export default function Home() {
 
   const { data: status } = useGetUmsatzStatus({
     query: { refetchInterval: 10000, queryKey: getGetUmsatzStatusQueryKey() }
-  });
-
-  const { data: sumupAuth } = useGetSumupAuthStatus({
-    query: { refetchInterval: 30000, queryKey: getGetSumupAuthStatusQueryKey() }
-  });
-
-  const { data: sumupData } = useGetSumupTransactions({
-    query: {
-      refetchInterval: 30000,
-      queryKey: getGetSumupTransactionsQueryKey(),
-      enabled: sumupAuth?.connected === true,
-    }
   });
 
   const updateSumupApiKey = useUpdateSumupApiKey();
@@ -347,9 +339,10 @@ export default function Home() {
     );
   }
 
-  const { data: rechnungen = [] } = useGetRechnungen({
+  const rechnungenQuery = useGetRechnungen({
     query: { refetchInterval: 30000, queryKey: getGetRechnungenQueryKey() }
   });
+  const rechnungen = rechnungenQuery.data ?? [];
 
   const { data: offeneRechnungen = [] } = useGetOffeneRechnungen({
     query: { refetchInterval: 10000, queryKey: getGetOffeneRechnungenQueryKey() }
@@ -363,7 +356,19 @@ export default function Home() {
   const bonFeedBrutto7 = bonpos
     .filter((position) => position.vatGroup === 2)
     .reduce((sum, position) => sum + (position.brutto ?? 0), 0);
-  const cardReconciliation = reconcileCards(sumupData?.transactions ?? [], rechnungen, cardInvoiceOverrides);
+  const canReconcile = sumup.ready && savedCardDecisions.ready
+    && !!rechnungenQuery.data && !rechnungenQuery.isError;
+  const calculatedReconciliation = reconcileCards(sumupData?.transactions ?? [], rechnungen, cardInvoiceOverrides);
+  const retainedReconciliation = useRef<{ day: string; value: typeof calculatedReconciliation } | null>(null);
+  useEffect(() => {
+    if (canReconcile) retainedReconciliation.current = { day: sumup.businessDate, value: calculatedReconciliation };
+  }, [canReconcile, sumup.businessDate, calculatedReconciliation]);
+  // Freeze the complete last successful comparison. Never invent new automatic
+  // assignments because saved decisions, invoices or payment refreshes failed.
+  const cardReconciliation = canReconcile ? calculatedReconciliation
+    : retainedReconciliation.current?.day === sumup.businessDate ? retainedReconciliation.current.value
+      : reconcileCards(sumupData?.transactions ?? [], [], {});
+  const sumupExportBlocked = !sumup.disconnected && !canReconcile;
   const visibleBonpos = filterBonFeed(bonpos, rechnungen, showTablesWithoutInvoice);
   const bonFeedGesamtAlleTransaktionen = visibleBonpos.reduce(
     (sum, position) => sum + (position.brutto ?? 0),
@@ -435,12 +440,12 @@ export default function Home() {
 
   // --- CSV export helpers ---
   function getSumupCsvRows(): string[][] {
-    if (!savedCardDecisions.ready) throw new Error("Gespeicherte Rechnungszuordnungen sind noch nicht geladen.");
+    if (!canReconcile) throw new Error("Abgleich ist nicht aktuell. Export erst nach erfolgreicher Aktualisierung verwenden.");
     return cardReconciliationCsvRows(cardReconciliation);
   }
 
   function exportSumupCsv() {
-    if (!savedCardDecisions.ready) return;
+    if (!canReconcile) return;
     downloadCsv("sumup_transaktionen.csv", getSumupCsvRows());
   }
 
@@ -551,12 +556,12 @@ export default function Home() {
       ],
       [],
       ["Zahlungsstatus", "Betrag (EUR)"],
-      ...(sumupAuth?.connected
+      ...(sumup.ready
         ? [
             ["Kartenzahlungen (SumUp)", (sumupData?.totalAmount ?? 0).toFixed(2).replace(".", ",")],
             ["Bar Umsatz (berechnet)", Math.max(0, (summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0) - (sumupData?.totalAmount ?? 0)).toFixed(2).replace(".", ",")],
           ]
-        : []),
+        : !sumup.disconnected ? [["SumUp-Daten", "Vorübergehend nicht aktuell; Kartenbetrag und berechneter Barumsatz nicht ausgewiesen"]] : []),
       ["Barzahlungen (laut Kasse)", (summary?.cash ?? 0).toFixed(2).replace(".", ",")],
       ["Offene Rechnungen", (summary?.offene ?? 0).toFixed(2).replace(".", ",")],
       [],
@@ -636,7 +641,7 @@ export default function Home() {
   }
 
   function exportAllCsv() {
-    if (bulkExporting || (sumupAuth?.connected && (sumupData?.transactions ?? []).length > 0 && !savedCardDecisions.ready)) return;
+    if (bulkExporting || sumupExportBlocked) return;
     setBulkExporting(true);
 
     const files: CsvFile[] = [];
@@ -803,7 +808,7 @@ export default function Home() {
           </Dialog>
           <button
             onClick={exportAllCsv}
-            disabled={bulkExporting || (sumupAuth?.connected && (sumupData?.transactions ?? []).length > 0 && !savedCardDecisions.ready)}
+            disabled={bulkExporting || sumupExportBlocked}
             className="flex items-center gap-2 text-sm font-medium text-primary-foreground bg-primary hover:bg-primary/90 disabled:opacity-60 disabled:cursor-wait px-3 py-1.5 rounded-md transition-colors"
             title="Alle aktuell verfügbaren CSV-Dateien als ZIP herunterladen"
           >
@@ -1006,16 +1011,19 @@ export default function Home() {
             <div className="min-w-0 bg-card rounded-xl border border-border p-5 flex flex-col justify-between">
               <h3 className="text-sm font-medium text-muted-foreground mb-4">Zahlungsstatus</h3>
               <div className="space-y-3">
-                {sumupAuth?.connected && (
+                {!sumup.disconnected && (
                   <div className="flex flex-wrap gap-3 items-center justify-between bg-blue-500/10 p-3 rounded-lg border border-blue-500/20">
                     <div className="flex items-center gap-3">
                       <CreditCard className="w-5 h-5 text-blue-400" />
                       <div>
                         <div className="font-medium text-sm">Kartenzahlungen (SumUp)</div>
-                        <div className="text-[11px] text-muted-foreground">{sumupData?.count ?? 0} Transaktionen</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {sumupData ? `${sumupData.count} Transaktionen` : "Noch keine aktuellen Daten"}
+                          {!sumup.ready && <span className="block text-amber-400">{sumup.lastUpdated ? `Stand ${sumup.lastUpdated} · nicht aktuell` : "Laden / Aktualisierung nicht verfügbar"}</span>}
+                        </div>
                       </div>
                     </div>
-                    <span className="font-mono font-semibold text-lg text-blue-400">{formatEur(sumupData?.totalAmount ?? 0)}</span>
+                    <span className="font-mono font-semibold text-lg text-blue-400">{sumupData ? formatEur(sumupData.totalAmount) : "—"}</span>
                   </div>
                 )}
                 <div className="flex flex-wrap gap-3 items-center justify-between bg-emerald-500/10 p-3 rounded-lg border border-emerald-500/20">
@@ -1024,12 +1032,12 @@ export default function Home() {
                     <div>
                       <div className="font-medium text-sm">Barzahlungen</div>
                       <div className="text-[11px] text-muted-foreground">
-                        {sumupAuth?.connected ? "Kasse − Karte" : "laut roc.Kasse"}
+                        {sumup.disconnected ? "laut roc.Kasse" : sumup.ready ? "Kasse − Karte" : "Berechnung wartet auf aktuelle SumUp-Daten"}
                       </div>
                     </div>
                   </div>
                   <span className="font-mono font-semibold text-lg text-emerald-400">
-                    {formatEur(sumupAuth?.connected
+                    {!sumup.disconnected && !sumup.ready ? "—" : formatEur(sumup.ready
                       ? Math.max(0, (summary?.cash ?? 0) - (sumupData?.totalAmount ?? 0))
                       : (summary?.cash ?? 0))}
                   </span>
@@ -1210,27 +1218,27 @@ export default function Home() {
                 {sumupAuth?.connected && (sumupData?.transactions ?? []).length > 0 && (
                   <button
                     onClick={exportSumupCsv}
-                    disabled={!savedCardDecisions.ready}
+                    disabled={!canReconcile}
                     className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-muted/30 hover:bg-muted/50 border border-border/50 px-2.5 py-1.5 rounded-md transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" />
                     CSV
                   </button>
                 )}
-                {sumupAuth?.connected ? (
+                {sumup.ready ? (
                   <div className="min-w-0 [overflow-wrap:anywhere] flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
                     <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-emerald-400 inline-block"></span>
-                    {sumupAuth.merchantName || "Verbunden"}
+                    {sumupAuth?.merchantName || "Verbunden"}
                   </div>
                 ) : (
                   <div className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-full">
-                    Nicht verbunden
+                    {sumup.disconnected ? "Nicht verbunden" : "Aktualisierung ausstehend"}
                   </div>
                 )}
               </div>
             </div>
 
-            {!sumupAuth?.connected ? (
+            {sumup.disconnected ? (
               <p className="text-sm text-muted-foreground text-center py-3 italic">
                 SUMUP_API_KEY nicht konfiguriert.
               </p>
@@ -1240,19 +1248,28 @@ export default function Home() {
                   <div className="min-w-0 break-words bg-muted/20 rounded-lg border border-border/40 p-4">
                     <div className="text-xs text-muted-foreground mb-1">Kartenumsatz gesamt</div>
                     <div className="text-3xl font-mono font-bold text-blue-400">
-                      {formatEur(sumupData?.totalAmount ?? 0)}
+                      {sumupData ? formatEur(sumupData.totalAmount) : "—"}
                     </div>
                   </div>
                   <div className="min-w-0 break-words bg-muted/20 rounded-lg border border-border/40 p-4">
                     <div className="text-xs text-muted-foreground mb-1">Transaktionen</div>
                     <div className="text-3xl font-mono font-bold">
-                      {sumupData?.count ?? 0}
+                      {sumupData?.count ?? "—"}
                     </div>
                   </div>
                 </div>
 
+                {(!canReconcile || sumup.stale) && (
+                  <div role="status" className="rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">
+                    {sumupData
+                      ? `Aktualisierung gestört oder noch ausstehend. Zahlungsstand ${sumup.lastUpdated ?? "unbekannt"} (Berlin). Der letzte erfolgreiche Abgleich bleibt unverändert; keine neuen automatischen Zuordnungen.`
+                      : "SumUp-Daten werden geladen oder sind vorübergehend nicht verfügbar. Fehlende Daten sind keine 0-Euro-Umsätze."}
+                    {" "}Speichern und Abgleich-Export sind bis zur erfolgreichen Aktualisierung gesperrt.
+                    <button type="button" disabled={sumup.refreshing} onClick={() => { sumup.retry(); savedCardDecisions.retry(); void rechnungenQuery.refetch(); }} className="ml-2 underline disabled:opacity-50">Jetzt aktualisieren</button>
+                  </div>
+                )}
                 {savedCardDecisions.notice}
-                {savedCardDecisions.ready && (sumupData?.transactions ?? []).length > 0 && (
+                {(sumupData?.transactions ?? []).length > 0 && (
                   <div className="border border-border/40 rounded-lg overflow-hidden">
                     <div className="bg-muted/10 px-3 py-2 text-xs font-medium text-muted-foreground border-b border-border/40">
                       Transaktions-Journal
@@ -1297,7 +1314,7 @@ export default function Home() {
                                     ...Object.entries(cardInvoiceOverrides).filter(([id]) => id !== tx.id).flatMap(([, keys]) => keys),
                                     ...cardReconciliation.rows.filter(row => row.tx.id !== tx.id).flatMap(row => row.invoices.map(invoiceKey)),
                                   ])}
-                                  disabled={!savedCardDecisions.ready || savedCardDecisions.busy || !isEligibleCardPayment(tx) || berlinBusinessDate(tx.timestamp) !== berlinBusinessDate()}
+                                  disabled={!canReconcile || savedCardDecisions.busy || !isEligibleCardPayment(tx) || berlinBusinessDate(tx.timestamp) !== berlinBusinessDate()}
                                   busy={savedCardDecisions.busy}
                                   revision={savedCardDecisions.revision}
                                   error={savedCardDecisions.error}
@@ -1318,7 +1335,7 @@ export default function Home() {
                         <tfoot className="border-t-2 border-border bg-muted/10">
                           <tr className="font-semibold">
                             <td colSpan={2} className="px-3 py-3">Gesamtsumme</td>
-                            <td className="px-3 py-3 text-right font-mono text-blue-400">{formatEur(sumupData?.totalAmount ?? 0)}</td>
+                            <td className="px-3 py-3 text-right font-mono text-blue-400">{formatEur(cardReconciliation.rows.reduce((sum, row) => sum + Math.round(row.tx.amount * 100), 0) / 100)}</td>
                             <td className="px-3 py-3 text-right font-mono">{formatEur(cardReconciliation.invoiceTotal)}</td>
                             <td className="px-3 py-3 text-right font-mono text-emerald-400">{formatEur(cardReconciliation.tipTotal)}</td>
                           </tr>

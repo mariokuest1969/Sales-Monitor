@@ -1,10 +1,11 @@
 import { Router } from "express";
-import { berlinDayBounds } from "@workspace/umsatz-reporting";
+import { berlinBusinessDate, berlinDayBounds } from "@workspace/umsatz-reporting";
 import { UpdateSumupApiKeyBody, UpdateSumupApiKeyResponse } from "@workspace/api-zod";
 import {
   getSumupApiKey,
   isAdminPasswordValid,
   saveSumupApiKey,
+  invalidateSumupApiKeyCache,
 } from "../lib/sumupCredentials";
 
 const router = Router();
@@ -15,8 +16,10 @@ const ADMIN_BLOCK_MS = 15 * 60 * 1000;
 async function getMerchant(apiKey: string): Promise<{ merchantName: string; merchantCode: string } | null> {
   const response = await fetch("https://api.sumup.com/v0.1/me", {
     headers: { Authorization: `Bearer ${apiKey}` },
+    signal: AbortSignal.timeout(8_000),
   });
-  if (!response.ok) return null;
+  if (response.status === 401 || response.status === 403) return null;
+  if (!response.ok) throw new Error(`SumUp merchant check returned ${response.status}`);
   const data = await response.json() as {
     merchant_profile?: { merchant_code?: string; legal_name?: string };
   };
@@ -28,16 +31,18 @@ async function getMerchant(apiKey: string): Promise<{ merchantName: string; merc
 
 // ── GET /api/auth/sumup/status
 router.get("/auth/sumup/status", async (req, res) => {
-  const apiKey = await getSumupApiKey();
-  if (!apiKey) {
-    res.json({ connected: false, merchantName: null, merchantCode: null, redirectUri: null });
-    return;
-  }
+  res.set("Cache-Control", "no-store");
   try {
+    const apiKey = await getSumupApiKey();
+    if (!apiKey) {
+      res.json({ connected: false, merchantName: null, merchantCode: null, redirectUri: null });
+      return;
+    }
     const merchant = await getMerchant(apiKey);
     if (!merchant) {
+      invalidateSumupApiKeyCache();
       req.log.warn("SumUp /me check failed");
-      res.json({ connected: false, merchantName: null, merchantCode: null, redirectUri: null });
+      res.status(401).json({ error: "SumUp hat den Zugriff abgelehnt. Bitte Verbindungseinstellungen prüfen." });
       return;
     }
     res.json({
@@ -48,7 +53,7 @@ router.get("/auth/sumup/status", async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "SumUp status error");
-    res.json({ connected: false, merchantName: null, merchantCode: null, redirectUri: null });
+    res.status(503).json({ error: "SumUp-Verbindungsstatus momentan nicht verfügbar. Bitte erneut versuchen." });
   }
 });
 
@@ -83,6 +88,8 @@ export async function fetchSumupHistory(
   const all: SumupTx[] = [];
   const seenIds = new Set<string>();
   const cursors = new Set<string>();
+  // One deadline for the entire paginated response, not 30 seconds per page.
+  const signal = AbortSignal.timeout(15_000);
   let params = new URLSearchParams({
     newest_time: tomorrow.toISOString(), oldest_time: today.toISOString(),
     limit: "100", order: "descending",
@@ -93,9 +100,12 @@ export async function fetchSumupHistory(
     cursors.add(cursor);
     const res = await request(
       `${endpoint}?${params}`,
-      { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(30_000) }
+      { headers: { Authorization: `Bearer ${apiKey}` }, signal }
     );
-    if (!res.ok) throw new Error(`SumUp transaction history returned ${res.status}`);
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) invalidateSumupApiKeyCache();
+      throw new Error(`SumUp transaction history returned ${res.status}`);
+    }
 
     const data = await res.json() as { items?: (SumupTx & { transaction_id?: string })[]; links?: { rel: string; href: string }[] };
     if (!Array.isArray(data.items)) throw new Error("SumUp transaction history is malformed");
@@ -137,18 +147,22 @@ export async function fetchSumupHistory(
 
 // ── GET /api/sumup/transactions
 router.get("/sumup/transactions", async (req, res) => {
-  const apiKey = await getSumupApiKey();
-  if (!apiKey) {
-    res.json({ connected: false, totalAmount: 0, count: 0, currency: "EUR", transactions: [] });
-    return;
-  }
-
+  res.set("Cache-Control", "no-store");
+  const now = new Date();
+  const businessDate = berlinBusinessDate(now);
   try {
-    const items = await fetchAllTodayTransactions();
+    const apiKey = await getSumupApiKey();
+    if (!apiKey) {
+      res.json({ connected: false, totalAmount: 0, count: 0, currency: "EUR", transactions: [], businessDate, fetchedAt: now.toISOString() });
+      return;
+    }
+    const items = await fetchSumupHistory(apiKey, berlinDayBounds(now));
     const totalAmount = Math.round(items.reduce((s, t) => s + (t.amount ?? 0), 0) * 100) / 100;
     req.log.info({ count: items.length, totalAmount }, "SumUp transactions fetched");
     res.json({
       connected: true,
+      businessDate,
+      fetchedAt: new Date().toISOString(),
       totalAmount,
       count: items.length,
       currency: items[0]?.currency ?? "EUR",
@@ -159,7 +173,7 @@ router.get("/sumup/transactions", async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "SumUp transactions error");
-    res.status(500).json({ error: "Failed to fetch transactions" });
+    res.status(503).json({ error: "SumUp-Zahlungen momentan nicht verfügbar. Vorhandene Daten sind nicht aktualisiert. Bitte erneut versuchen." });
   }
 });
 

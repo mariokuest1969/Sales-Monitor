@@ -86,6 +86,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SumupAuthStatus"
+        "401":
+          description: SumUp-Zugriff abgelehnt
+        "503":
+          description: Verbindungsstatus vorübergehend nicht verfügbar
 
   /sumup/transactions:
     get:
@@ -99,6 +103,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SumupSummary"
+        "503":
+          description: Zahlungsdaten vorübergehend nicht verfügbar; keine leere Erfolgsliste
 
   /card-reconciliation:
     get:
@@ -580,6 +586,12 @@ components:
       type: object
       required: [connected, totalAmount, count, currency, transactions]
       properties:
+        businessDate:
+          type: string
+          description: Berliner Geschäftstag der abgefragten Zahlungen
+        fetchedAt:
+          type: string
+          description: Zeitpunkt der vollständig abgeschlossenen Abfrage
         connected:
           type: boolean
         totalAmount:

@@ -209,6 +209,10 @@ export type SumupSummaryTransactionsItem = {
 };
 
 export interface SumupSummary {
+  /** Berliner Geschäftstag der abgefragten Zahlungen */
+  businessDate?: string;
+  /** Zeitpunkt der vollständig abgeschlossenen Abfrage */
+  fetchedAt?: string;
   connected: boolean;
   totalAmount: number;
   count: number;
