@@ -22,6 +22,27 @@ const sources: HistoricalSources = {
   payments: async () => [payment],
 };
 const emptyQueue = (): ArchiveQueue => ({ latest: {}, pending: [] });
+
+test("historical groups show all saved invoices and sum only complete groups", async () => {
+  const second = { ...invoice, bonNr: "bill-two", tableId: "8", brutto: 2.10 };
+  const saved = { businessDate: day, revision: 5, decisions: [{
+    transactionId: payment.id, invoiceKey: invoiceKey(invoice), invoiceKeys: [invoiceKey(invoice), invoiceKey(second)],
+  }] };
+  const data = await readHistoricalReconciliation(day, {
+    ...sources, decisions: async () => saved, invoices: async () => [invoice, second],
+  });
+  const row = historicalCardRows(data)[0];
+  assert.equal(row.invoices.length, 2);
+  assert.equal(row.invoiceAmount, 22.10);
+  assert.equal(row.tip, 0.90);
+  const csv = historicalCardCsv(data);
+  assert.ok(csv.includes("bill + bill-two"));
+  assert.ok(csv.includes("22,10"));
+  const incomplete = historicalCardRows({ ...data, invoices: [invoice] })[0];
+  assert.equal(incomplete.invoiceAmount, null);
+  assert.equal(incomplete.tip, null);
+  assert.match(incomplete.assignment, /nicht verfügbar/);
+});
 const record = (amount = "20,00", date = day): ArchiveRecord => {
   const item = { ...invoice, timestamp: `${date}T23:55:00Z` };
   return { month: date.slice(0, 7), table: "rechnungen", id: `${date}:${invoiceKey(item)}`,

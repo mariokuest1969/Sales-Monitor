@@ -791,7 +791,7 @@ export const getUpdateCardReconciliationUrl = () => {
 }
 
 /**
- * @summary Eine Zuordnung, einen Ausschluss oder automatische Suche speichern
+ * @summary Eine oder mehrere Rechnungen, einen Ausschluss oder automatische Suche ohne Passwort speichern
  */
 export const updateCardReconciliation = async (cardReconciliationUpdate: CardReconciliationUpdate, options?: Parameters<typeof customFetch>[1]): Promise<CardReconciliation> => {
 
@@ -857,7 +857,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateCardReconciliationMutationVariables = {data: BodyType<CardReconciliationUpdate>}
 
     /**
- * @summary Eine Zuordnung, einen Ausschluss oder automatische Suche speichern
+ * @summary Eine oder mehrere Rechnungen, einen Ausschluss oder automatische Suche ohne Passwort speichern
  */
 export const useUpdateCardReconciliation = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCardReconciliation>>, TError,UpdateCardReconciliationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}

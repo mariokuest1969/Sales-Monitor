@@ -1,5 +1,5 @@
 import type { CardReconciliationDay } from "@workspace/api-client-react";
-import { invoiceKey, isEligibleCardPayment, berlinBusinessDate } from "@workspace/umsatz-reporting";
+import { invoiceKey, isEligibleCardPayment, berlinBusinessDate, decisionInvoiceKeys } from "@workspace/umsatz-reporting";
 
 /** Include decisions with missing payments too; absence must never erase a saved decision. */
 export function historicalCardRows(day: CardReconciliationDay) {
@@ -10,17 +10,23 @@ export function historicalCardRows(day: CardReconciliationDay) {
   return [...ids].map(id => {
     const decision = decisions.get(id);
     const payment = payments.get(id);
-    const invoice = decision?.invoiceKey ? invoices.get(decision.invoiceKey) : undefined;
+    const keys = decision ? decisionInvoiceKeys(decision) : [];
+    const selected = keys.map(key => invoices.get(key));
+    const complete = keys.length > 0 && new Set(keys).size === keys.length
+      && selected.every(invoice => invoice && invoice.timestamp.slice(0, 10) === day.businessDate && invoice.brutto > 0);
+    const matchedInvoices = selected.filter(invoice => invoice !== undefined);
+    const invoice = matchedInvoices[0];
+    const invoiceAmount = complete ? matchedInvoices.reduce((sum, item) => sum + Math.round(item.brutto * 100), 0) / 100 : null;
     const eligible = payment && isEligibleCardPayment(payment)
       && berlinBusinessDate(payment.timestamp) === day.businessDate
-      && invoice && invoice.timestamp.slice(0, 10) === day.businessDate && invoice.brutto > 0;
-    const difference = eligible ? (Math.round(payment.amount * 100) - Math.round(invoice.brutto * 100)) / 100 : null;
+      && invoiceAmount !== null;
+    const difference = eligible ? (Math.round(payment.amount * 100) - Math.round(invoiceAmount * 100)) / 100 : null;
     return {
-      id, decision, payment, invoice, difference,
+      id, decision, payment, invoice, invoices: matchedInvoices, invoiceAmount, difference,
       tip: difference !== null && difference >= 0 ? difference : null,
       assignment: !decision ? "Keine gespeicherte Entscheidung"
-        : decision.invoiceKey === "" ? "Nicht zuordnen (gespeichert)"
-          : invoice ? "Manuell zugeordnet (gespeichert)" : "Gespeicherte Rechnung nicht verfügbar",
+        : !keys.length ? "Nicht zuordnen (gespeichert)"
+          : complete ? "Manuell zugeordnet (gespeichert)" : "Gespeicherte Rechnung nicht verfügbar",
     };
   });
 }
@@ -40,8 +46,9 @@ export function historicalCardCsvRows(day: CardReconciliationDay): string[][] {
     ...historicalCardRows(day).map(row => [
       day.businessDate, row.id, row.payment?.timestamp ?? "", row.payment?.paymentType ?? "",
       row.payment?.status ?? "", row.payment?.currency ?? "", money(row.payment?.amount),
-      row.assignment, row.decision?.invoiceKey ?? "", row.invoice?.bonNr ?? "", row.invoice?.tableId ?? "",
-      row.invoice?.timestamp ?? "", money(row.invoice?.brutto), money(row.tip),
+      row.assignment, row.decision ? JSON.stringify(decisionInvoiceKeys(row.decision)) : "",
+      row.invoices.map(invoice => invoice.bonNr).join(" + "), row.invoices.map(invoice => invoice.tableId).join(" + "),
+      row.invoices.map(invoice => invoice.timestamp).join(" + "), money(row.invoiceAmount), money(row.tip),
       money(row.difference !== null && row.difference < 0 ? row.difference : null),
       row.payment ? "Verfügbar" : "Gespeicherte Zahlung nicht verfügbar",
     ]),

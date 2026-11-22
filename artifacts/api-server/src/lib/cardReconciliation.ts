@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { appSettingsTable, db } from "@workspace/db";
 import { GetCardReconciliationResponse } from "@workspace/api-zod";
-import { berlinBusinessDate, invoiceKey, isEligibleCardPayment } from "@workspace/umsatz-reporting";
+import { berlinBusinessDate, decisionInvoiceKeys, invoiceKey, isEligibleCardPayment } from "@workspace/umsatz-reporting";
 import type { CardReconciliation, CardReconciliationUpdate } from "@workspace/api-zod";
 import { decrypt, encrypt } from "./sumupCredentials";
 
@@ -55,20 +55,28 @@ export function applyCardDecision(
   if (!tx || !isEligibleCardPayment(tx) || berlinBusinessDate(tx.timestamp) !== today) {
     throw new ReconciliationError(400, "Diese Kartenzahlung gehört nicht zum Geschäftstag oder ist ungültig.");
   }
-  if (input.invoiceKey) {
-    const invoice = invoices.find(candidate => invoiceKey(candidate) === input.invoiceKey);
+  if ((input.invoiceKeys === undefined) === (input.invoiceKey === undefined)) {
+    throw new ReconciliationError(400, "Bitte genau eine Rechnungsauswahl übermitteln.");
+  }
+  const restoreAutomatic = input.invoiceKeys === null || input.invoiceKey === null;
+  const keys = decisionInvoiceKeys(input);
+  if (new Set(keys).size !== keys.length) {
+    throw new ReconciliationError(400, "Eine Rechnung darf nicht mehrfach in derselben Zahlung vorkommen.");
+  }
+  for (const key of keys) {
+    const invoice = invoices.find(candidate => invoiceKey(candidate) === key);
     if (!invoice || !invoice.bonNr.trim() || !Number.isFinite(invoice.brutto)
       || invoice.brutto <= 0 || invoice.timestamp.slice(0, 10) !== today) {
       throw new ReconciliationError(400, "Diese Rechnung gehört nicht zum Geschäftstag oder ist ungültig.");
     }
     if (current.decisions.some(decision =>
-      decision.transactionId !== input.transactionId && decision.invoiceKey === input.invoiceKey)) {
+      decision.transactionId !== input.transactionId && decisionInvoiceKeys(decision).includes(key))) {
       throw new ReconciliationError(409, "Diese Rechnung ist bereits einer anderen Kartenzahlung zugeordnet.");
     }
   }
   const decisions = current.decisions.filter(decision => decision.transactionId !== input.transactionId);
-  if (input.invoiceKey !== null) {
-    decisions.push({ transactionId: input.transactionId, invoiceKey: input.invoiceKey });
+  if (!restoreAutomatic) {
+    decisions.push({ transactionId: input.transactionId, invoiceKey: keys[0] ?? "", invoiceKeys: keys });
   }
   return { businessDate: today, revision: current.revision + 1, decisions };
 }

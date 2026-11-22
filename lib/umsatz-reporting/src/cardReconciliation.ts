@@ -1,6 +1,11 @@
 import { invoiceKey, berlinBusinessDate, isEligibleCardPayment } from "./cardIdentity";
 export { invoiceKey } from "./cardIdentity";
 
+/** Reads new multi-invoice decisions and existing saved single-invoice decisions. */
+export function decisionInvoiceKeys(decision: { invoiceKey?: string | null; invoiceKeys?: string[] | null }): string[] {
+  return decision.invoiceKeys ?? (decision.invoiceKey ? [decision.invoiceKey] : []);
+}
+
 export interface CardPayment {
   id: string;
   amount: number;
@@ -49,22 +54,24 @@ export function formatCardTime(timestamp: string): string {
 export function reconcileCards<T extends CardPayment, R extends CardInvoice>(
   payments: T[],
   invoices: R[],
-  overrides: Record<string, string> = {},
+  overrides: Record<string, string | string[]> = {},
 ) {
   const availableInvoices = invoices.filter(r => r.bonNr.trim() && Number.isFinite(r.brutto) && r.brutto > 0);
   const byKey = new Map(availableInvoices.map(r => [invoiceKey(r), r]));
-  const assigned = new Map<string, R>();
+  const assigned = new Map<string, R[]>();
   const used = new Set<string>();
   const eligible = isEligibleCardPayment;
 
   for (const tx of payments) {
-    const key = overrides[tx.id];
-    if (!key || !eligible(tx) || used.has(key)) continue;
-    const invoice = byKey.get(key);
-    if (invoice && invoice.timestamp.slice(0, 10) === berlinBusinessDate(tx.timestamp)) {
-      assigned.set(tx.id, invoice);
-      used.add(key);
-    }
+    const value = overrides[tx.id];
+    const keys = Array.isArray(value) ? value : value ? [value] : [];
+    if (!keys.length || !eligible(tx)) continue;
+    const selected = keys.map(key => byKey.get(key));
+    const complete = new Set(keys).size === keys.length && !keys.some(key => used.has(key))
+      && selected.every(invoice => invoice && invoice.timestamp.slice(0, 10) === berlinBusinessDate(tx.timestamp));
+    // Reserve even an incomplete saved group; never silently match its remaining invoices elsewhere.
+    keys.forEach(key => used.add(key));
+    if (complete) assigned.set(tx.id, selected as R[]);
   }
 
   const candidates = new Map<string, R[]>();
@@ -89,23 +96,25 @@ export function reconcileCards<T extends CardPayment, R extends CardInvoice>(
   for (const tx of payments) {
     const options = candidates.get(tx.id) ?? [];
     if (options.length === 1 && claims.get(invoiceKey(options[0])) === 1) {
-      assigned.set(tx.id, options[0]);
+      assigned.set(tx.id, [options[0]]);
     }
   }
 
   const rows = [...payments]
     .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
     .map(tx => {
-      const invoice = assigned.get(tx.id) ?? null;
-      const difference = invoice ? cents(tx.amount) - cents(invoice.brutto) : null;
+      const invoices = assigned.get(tx.id) ?? [];
+      const invoice = invoices[0] ?? null;
+      const invoiceAmount = invoices.length ? invoices.reduce((sum, item) => sum + cents(item.brutto), 0) / 100 : null;
+      const difference = invoiceAmount !== null ? cents(tx.amount) - cents(invoiceAmount) : null;
       const hasDecision = Object.hasOwn(overrides, tx.id);
       const assignment = invoice
         ? hasDecision ? "Manuell" : "Automatischer Vorschlag"
         : hasDecision
-          ? overrides[tx.id] === "" ? "Ausgeschlossen" : "Gespeicherte Rechnung nicht verfügbar"
+          ? (Array.isArray(overrides[tx.id]) ? overrides[tx.id].length === 0 : overrides[tx.id] === "") ? "Ausgeschlossen" : "Gespeicherte Rechnung nicht verfügbar"
           : "Nicht zugeordnet";
       return {
-        tx, invoice, difference: difference === null ? null : difference / 100,
+        tx, invoice, invoices, invoiceAmount, difference: difference === null ? null : difference / 100,
         tip: difference !== null && difference >= 0 ? difference / 100 : null,
         automatic: invoice !== null && !hasDecision,
         ambiguous: !invoice && (candidates.get(tx.id)?.length ?? 0) > 0,
@@ -115,7 +124,7 @@ export function reconcileCards<T extends CardPayment, R extends CardInvoice>(
   const matched = rows.filter(row => row.invoice !== null);
   return {
     rows,
-    invoiceTotal: matched.reduce((sum, row) => sum + cents(row.invoice!.brutto), 0) / 100,
+    invoiceTotal: matched.reduce((sum, row) => sum + cents(row.invoiceAmount!), 0) / 100,
     matchedPaymentTotal: matched.reduce((sum, row) => sum + cents(row.tx.amount), 0) / 100,
     tipTotal: matched.reduce((sum, row) => sum + cents(row.tip ?? 0), 0) / 100,
     shortfallTotal: matched.reduce((sum, row) => sum + Math.min(0, cents(row.difference ?? 0)), 0) / 100,
@@ -130,9 +139,9 @@ export function cardReconciliationCsvRows(
 ): string[][] {
   const euro = (value: number | null) => value === null ? "" : value.toFixed(2).replace(".", ",");
   const rows: string[][] = [["Zeit (Berlin)", "Zahlungsart", "Status", "Kartenbetrag (EUR)", "Rechnung", "Tisch", "Rechnungsbetrag (EUR)", "Trinkgeld (EUR)", "Zuordnung", "Fehlbetrag (EUR)"]];
-  for (const { tx, invoice, tip, assignment, difference } of reconciliation.rows) {
+  for (const { tx, invoices, invoiceAmount, tip, assignment, difference } of reconciliation.rows) {
     rows.push([formatCardTime(tx.timestamp), tx.paymentType ?? "Karte", tx.status, euro(tx.amount),
-      invoice?.bonNr ?? "", invoice?.tableId ?? "", euro(invoice?.brutto ?? null), euro(tip),
+      invoices.map(invoice => invoice.bonNr).join(" + "), invoices.map(invoice => invoice.tableId).join(" + "), euro(invoiceAmount), euro(tip),
       assignment, euro(difference !== null && difference < 0 ? difference : null)]);
   }
   const total = reconciliation.rows.reduce((sum, { tx }) => sum + cents(tx.amount), 0) / 100;

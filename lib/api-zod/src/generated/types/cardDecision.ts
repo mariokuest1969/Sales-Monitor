@@ -17,4 +17,11 @@ export interface CardDecision {
      * @maxLength 1000
      */
   invoiceKey: string;
+  /**
+     * Alle zugeordneten Rechnungen; fehlt bei älteren Einzelzuordnungen
+     * @maxItems 100
+     * @items.minLength 1
+     * @items.maxLength 1000
+     */
+  invoiceKeys?: string[];
 }

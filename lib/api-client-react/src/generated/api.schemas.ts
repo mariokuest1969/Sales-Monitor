@@ -16,6 +16,13 @@ export interface CardDecision {
      * @maxLength 1000
      */
   invoiceKey: string;
+  /**
+     * Alle zugeordneten Rechnungen; fehlt bei älteren Einzelzuordnungen
+     * @maxItems 100
+     * @items.minLength 1
+     * @items.maxLength 1000
+     */
+  invoiceKeys?: string[];
 }
 
 export interface CardReconciliation {
@@ -68,11 +75,6 @@ export interface CardReconciliationDay {
 }
 
 export interface CardReconciliationUpdate {
-  /**
-     * @minLength 1
-     * @maxLength 1024
-     */
-  adminPassword: string;
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   businessDate: string;
   /** @minimum 0 */
@@ -87,7 +89,15 @@ export interface CardReconciliationUpdate {
      * @maxLength 1000
      * @nullable
      */
-  invoiceKey: string | null;
+  invoiceKey?: string | null;
+  /**
+     * null stellt automatische Suche wieder her; leere Liste schließt aus. Entweder invoiceKeys oder das bisherige invoiceKey angeben.
+     * @maxItems 100
+     * @nullable
+     * @items.minLength 1
+     * @items.maxLength 1000
+     */
+  invoiceKeys?: string[] | null;
 }
 
 export interface HealthStatus {

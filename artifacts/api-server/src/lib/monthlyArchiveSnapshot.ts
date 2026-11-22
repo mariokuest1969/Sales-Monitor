@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { berlinBusinessDate, berlinDayBounds, invoiceKey } from "@workspace/umsatz-reporting";
+import { berlinBusinessDate, berlinDayBounds, invoiceKey, decisionInvoiceKeys } from "@workspace/umsatz-reporting";
 import { like } from "drizzle-orm";
 import { appSettingsTable, db } from "@workspace/db";
 import { getDropboxCachePath } from "./dropboxSync";
@@ -126,18 +126,22 @@ export async function captureMonthlyPayments(now = new Date()): Promise<void> {
         const rows: ArchiveRecord[] = [];
         for (const decision of decisions) {
           const id = `${state.revision}:${decision.transactionId || "empty"}`;
+          const keys = decisionInvoiceKeys(decision);
           rows.push(record("zuordnungen", businessDay, id, [
             String(state.revision), decision.transactionId,
-            !decision.transactionId ? "Leerer Abgleich" : decision.invoiceKey === "" ? "Nicht zuordnen" : "Manuell zugeordnet",
-            decision.invoiceKey,
+            !decision.transactionId ? "Leerer Abgleich" : !keys.length ? "Nicht zuordnen" : "Manuell zugeordnet",
+            keys.length > 1 ? JSON.stringify(keys) : keys[0] ?? "",
           ]));
-          const receipt = receipts.find(item => invoiceKey(item) === decision.invoiceKey);
+          const selected = keys.map(key => receipts.find(item => invoiceKey(item) === key));
+          const complete = keys.length > 0 && selected.every(item => item !== undefined);
           const payment = payments.find(item => item.id === decision.transactionId);
-          if (receipt && payment) {
-            const difference = Math.round(payment.amount * 100) - Math.round(receipt.brutto * 100);
+          if (complete && payment) {
+            const matched = selected.filter(item => item !== undefined);
+            const invoiceAmount = matched.reduce((sum, receipt) => sum + Math.round(receipt.brutto * 100), 0);
+            const difference = Math.round(payment.amount * 100) - invoiceAmount;
             rows.push(record("kartenabgleich", businessDay, id, [
-              String(state.revision), decision.transactionId, receipt.bonNr, receipt.tableId,
-              decimal(payment.amount), decimal(receipt.brutto),
+              String(state.revision), decision.transactionId, matched.map(receipt => receipt.bonNr).join(" + "), matched.map(receipt => receipt.tableId).join(" + "),
+              decimal(payment.amount), decimal(invoiceAmount / 100),
               difference >= 0 ? decimal(difference / 100) : "",
               difference < 0 ? decimal(-difference / 100) : "",
             ]));

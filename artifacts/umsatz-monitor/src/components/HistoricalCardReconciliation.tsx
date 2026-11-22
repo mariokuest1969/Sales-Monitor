@@ -116,11 +116,11 @@ export function HistoricalCardReconciliation() {
                       {row.assignment}
                       {row.decision?.invoiceKey && !row.invoice && <div className="max-w-[220px] break-all text-amber-400">{row.decision.invoiceKey}</div>}
                     </td>
-                    <td className="p-3">{row.invoice
-                      ? <>Rechnung {row.invoice.bonNr} · Tisch {row.invoice.tableId}<div>{formatTime(row.invoice.timestamp)}</div></>
+                    <td className="p-3">{row.invoices.length
+                      ? row.invoices.map(invoice => <div key={JSON.stringify([invoice.bonNr, invoice.tableId, invoice.timestamp])}>Rechnung {invoice.bonNr} · Tisch {invoice.tableId}<div>{formatTime(invoice.timestamp)}</div></div>)
                       : "—"}</td>
                     <td className="p-3 text-right font-mono">{row.payment ? `${row.payment.amount.toFixed(2)} ${row.payment.currency}` : "Nicht verfügbar"}</td>
-                    <td className="p-3 text-right font-mono">{row.invoice ? formatEur(row.invoice.brutto) : "—"}</td>
+                    <td className="p-3 text-right font-mono">{row.invoiceAmount !== null ? formatEur(row.invoiceAmount) : "—"}</td>
                     <td className="p-3 text-right font-mono">
                       {row.tip !== null ? formatEur(row.tip)
                         : row.difference !== null && row.difference < 0 ? `Fehlbetrag ${formatEur(-row.difference)}` : "—"}

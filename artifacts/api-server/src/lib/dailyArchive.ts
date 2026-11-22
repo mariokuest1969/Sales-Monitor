@@ -1,7 +1,7 @@
 import path from "path";
 import {
   revenueCsvRows, berlinBusinessDate, berlinDayBounds,
-  reconcileCards, cardReconciliationCsvRows,
+  reconcileCards, cardReconciliationCsvRows, decisionInvoiceKeys,
 } from "@workspace/umsatz-reporting";
 import {
   parseBonpos,
@@ -280,7 +280,7 @@ async function buildArchiveFiles(now: Date, sources: DailyArchiveSources): Promi
     .filter(transaction => berlinBusinessDate(transaction.timestamp) === businessDate)
     .map(transaction => ({ ...transaction, paymentType: transaction.payment_type }));
   if (sumupTransactions.length > 0) {
-    const overrides = Object.fromEntries(saved.decisions.map(decision => [decision.transactionId, decision.invoiceKey]));
+    const overrides = Object.fromEntries(saved.decisions.map(decision => [decision.transactionId, decisionInvoiceKeys(decision)]));
     const rows = cardReconciliationCsvRows(reconcileCards(
       sumupTransactions,
       rechnungen.filter(invoice => invoice.timestamp.slice(0, 10) === businessDate),

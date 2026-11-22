@@ -6,6 +6,7 @@ import { formatEur, formatNum, formatPercent, formatTime, formatMinutes } from "
 import { filterBonFeed } from "@/lib/bonFeed";
 import { formatCardTime, invoiceKey, reconcileCards, cardReconciliationCsvRows } from "@/lib/cardReconciliation";
 import { useCardDecisions } from "@/hooks/useCardDecisions";
+import { InvoiceAssignment } from "@/components/InvoiceAssignment";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ArrowUpDown, Download, BookOpen, XCircle, KeyRound, Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
@@ -1273,7 +1274,7 @@ export default function Home() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border/30">
-                          {cardReconciliation.rows.map(({ tx, invoice, tip, difference, automatic, ambiguous }) => (
+                          {cardReconciliation.rows.map(({ tx, invoice, invoices, invoiceAmount, tip, difference, automatic, ambiguous }) => (
                             <tr key={tx.id} className="hover:bg-muted/20">
                               <td className="px-3 py-2.5">
                                 <div className="font-mono text-xs">{formatCardTime(tx.timestamp)}</div>
@@ -1281,38 +1282,30 @@ export default function Home() {
                               </td>
                               <td className="px-3 py-2.5">
                                 <div className={invoice ? "font-medium" : "text-amber-400 text-xs"}>
-                                  {invoice ? `Rechnung ${invoice.bonNr} · Tisch ${invoice.tableId}` : ambiguous ? "Zuordnung nicht eindeutig" : "Keine Rechnung zugeordnet"}
+                                  {invoice ? invoices.map(item => `Rechnung ${item.bonNr} · Tisch ${item.tableId}`).join(" + ") : ambiguous ? "Zuordnung nicht eindeutig" : "Keine Rechnung zugeordnet"}
                                 </div>
                                 {invoice && (
                                   <div className="text-xs text-muted-foreground">
                                     {formatTime(invoice.timestamp)} · {automatic ? "Automatischer Vorschlag" : "Manuell zugeordnet"}
                                   </div>
                                 )}
-                                <select
-                                  aria-label={`Rechnung für Kartenzahlung ${tx.id}`}
-                                  value={cardInvoiceOverrides[tx.id] ?? "__auto"}
+                                <InvoiceAssignment
+                                  transactionId={tx.id}
+                                  invoices={rechnungen.filter(r => r.bonNr.trim() && r.brutto > 0 && r.timestamp.slice(0, 10) === berlinBusinessDate(tx.timestamp))}
+                                  selected={cardInvoiceOverrides[tx.id] ?? invoices.map(invoiceKey)}
+                                  unavailableElsewhere={new Set([
+                                    ...Object.entries(cardInvoiceOverrides).filter(([id]) => id !== tx.id).flatMap(([, keys]) => keys),
+                                    ...cardReconciliation.rows.filter(row => row.tx.id !== tx.id).flatMap(row => row.invoices.map(invoiceKey)),
+                                  ])}
                                   disabled={!savedCardDecisions.ready || savedCardDecisions.busy || !isEligibleCardPayment(tx) || berlinBusinessDate(tx.timestamp) !== berlinBusinessDate()}
-                                  onChange={event => savedCardDecisions.requestDecision(tx.id, event.target.value)}
-                                  className="mt-1 w-full max-w-[270px] rounded border border-border bg-card px-2 py-1 text-xs text-foreground"
-                                >
-                                  <option value="__auto">Automatisch suchen</option>
-                                  <option value="">Nicht zuordnen</option>
-                                  {cardInvoiceOverrides[tx.id] && !rechnungen.some(r => invoiceKey(r) === cardInvoiceOverrides[tx.id]) && (
-                                    <option value={cardInvoiceOverrides[tx.id]}>Gespeicherte Rechnung derzeit nicht verfügbar</option>
-                                  )}
-                                  {rechnungen.filter(r => r.bonNr.trim() && r.brutto > 0 && r.timestamp.slice(0, 10) === berlinBusinessDate(tx.timestamp)).map(r => {
-                                    const key = invoiceKey(r);
-                                    const usedElsewhere = cardReconciliation.rows.some(row => row.tx.id !== tx.id && row.invoice && invoiceKey(row.invoice) === key);
-                                    return (
-                                      <option key={key} value={key} disabled={usedElsewhere}>
-                                        Rechnung {r.bonNr} · Tisch {r.tableId} · {formatEur(r.brutto)}{usedElsewhere ? " (bereits zugeordnet)" : ""}
-                                      </option>
-                                    );
-                                  })}
-                                </select>
+                                  busy={savedCardDecisions.busy}
+                                  revision={savedCardDecisions.revision}
+                                  error={savedCardDecisions.error}
+                                  onSave={(keys, revision) => savedCardDecisions.requestDecision(tx.id, keys, revision)}
+                                />
                               </td>
                               <td className="px-3 py-2.5 text-right font-mono font-semibold text-blue-400">{formatEur(tx.amount)}</td>
-                              <td className="px-3 py-2.5 text-right font-mono">{invoice ? formatEur(invoice.brutto) : "—"}</td>
+                              <td className="px-3 py-2.5 text-right font-mono">{invoiceAmount !== null ? formatEur(invoiceAmount) : "—"}</td>
                               <td className="px-3 py-2.5 text-right font-mono text-emerald-400">
                                 {tip !== null ? formatEur(tip) : "—"}
                                 {difference !== null && difference < 0 && (

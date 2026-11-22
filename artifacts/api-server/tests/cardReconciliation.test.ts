@@ -24,9 +24,9 @@ const rejects = (status: number) => (err: unknown) => err instanceof Reconciliat
 
 test("manual assignment, exclusion and reset preserve the decision semantics", () => {
   const assigned = applyCardDecision(empty(), input(), [payment], [receipt], day);
-  assert.deepEqual(assigned.decisions, [{ transactionId: payment.id, invoiceKey: invoiceKey(receipt) }]);
+  assert.deepEqual(assigned.decisions, [{ transactionId: payment.id, invoiceKey: invoiceKey(receipt), invoiceKeys: [invoiceKey(receipt)] }]);
   const excluded = applyCardDecision(assigned, input("", 1), [payment], [receipt], day);
-  assert.deepEqual(excluded.decisions, [{ transactionId: payment.id, invoiceKey: "" }]);
+  assert.deepEqual(excluded.decisions, [{ transactionId: payment.id, invoiceKey: "", invoiceKeys: [] }]);
   const reset = applyCardDecision(excluded, { ...input("", 2), invoiceKey: null }, [payment], [receipt], day);
   assert.deepEqual(reset.decisions, []);
   assert.equal(reset.revision, 3);
@@ -88,6 +88,14 @@ test("encrypted DB reads survive a fresh reader; failures never delete decisions
     await saveCardDecision({ ...input("", 2), invoiceKey: null }, [payment], [receipt], transaction);
     assert.deepEqual((await readCardReconciliation(day, transaction)).decisions, []);
     const key = `card_reconciliation:${day}`;
+    const legacy = { businessDate: day, revision: 0, decisions: [{ transactionId: payment.id, invoiceKey: invoiceKey(receipt) }] };
+    await transaction.update(appSettingsTable).set({ encryptedValue: encrypt(JSON.stringify(legacy)) }).where(eq(appSettingsTable.key, key));
+    assert.deepEqual(await readCardReconciliation(day, transaction), legacy);
+    const second = { ...receipt, bonNr: "second-persisted-invoice", brutto: 10 };
+    const multi = await saveCardDecision({
+      businessDate: day, revision: 0, transactionId: payment.id, invoiceKeys: [invoiceKey(receipt), invoiceKey(second)],
+    }, [payment], [receipt, second], transaction);
+    assert.deepEqual((await readCardReconciliation(day, transaction)).decisions[0].invoiceKeys, multi.decisions[0].invoiceKeys);
     await transaction.update(appSettingsTable).set({ encryptedValue: "corrupt" }).where(eq(appSettingsTable.key, key));
     await assert.rejects(readCardReconciliation(day, transaction));
     assert.equal((await transaction.select().from(appSettingsTable))[0].encryptedValue, "corrupt");
@@ -96,7 +104,7 @@ test("encrypted DB reads survive a fresh reader; failures never delete decisions
   });
 });
 
-test("API enforces schema, admin password, day and password attempt limits", async () => {
+test("API removes only reconciliation password protection, keeping schema and day validation", async () => {
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>(resolve => server.once("listening", resolve));
   const address = server.address() as { port: number };
@@ -105,13 +113,49 @@ test("API enforces schema, admin password, day and password attempt limits", asy
   });
   try {
     assert.equal((await send({})).status, 400);
-    assert.equal((await send({ ...input(), adminPassword: "wrong" })).status, 401);
-    assert.equal((await send({ ...input(), adminPassword: "reconciliation-test-only-password", businessDate: "1999-01-01" })).status, 400);
-    for (let i = 0; i < 5; i++) assert.equal((await send(input())).status, 401);
-    assert.equal((await send(input())).status, 429);
+    assert.equal((await send({ ...input(), businessDate: "1999-01-01" })).status, 400);
+    const response = await send({
+      businessDate: day, revision: 0, transactionId: "nonexistent-test-payment", invoiceKeys: [],
+    });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /Kartenzahlung/);
+    const settingsResponse = await fetch(`http://127.0.0.1:${address.port}/api/admin/sumup-api-key`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ adminPassword: "wrong", apiKey: "test-only-invalid-api-key-1234567890" }),
+    });
+    assert.equal(settingsResponse.status, 401);
   } finally {
     await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
   }
+});
+
+test("multiple invoices persist as one decision and every invoice is protected against reuse", () => {
+  const second = { ...receipt, bonNr: "second-bon", brutto: 20 };
+  const multi = { businessDate: day, revision: 0, transactionId: payment.id,
+    invoiceKeys: [invoiceKey(receipt), invoiceKey(second)] };
+  const assigned = applyCardDecision(empty(), multi, [payment], [receipt, second], day);
+  assert.deepEqual(assigned.decisions[0].invoiceKeys, multi.invoiceKeys);
+  const nextPayment = { ...payment, id: "other-payment" };
+  assert.throws(() => applyCardDecision(assigned, {
+    ...multi, revision: 1, transactionId: nextPayment.id, invoiceKeys: [invoiceKey(second)],
+  }, [payment, nextPayment], [receipt, second], day), rejects(409));
+  const edited = applyCardDecision(assigned, { ...multi, revision: 1, invoiceKeys: [invoiceKey(second)] },
+    [payment], [receipt, second], day);
+  assert.deepEqual(edited.decisions[0].invoiceKeys, [invoiceKey(second)]);
+  const reset = applyCardDecision(edited, { ...multi, revision: 2, invoiceKeys: null }, [payment], [receipt, second], day);
+  assert.deepEqual(reset.decisions, []);
+});
+
+test("invalid or repeated invoices reject the whole group rather than partially saving", () => {
+  const multi = { businessDate: day, revision: 0, transactionId: payment.id,
+    invoiceKeys: [invoiceKey(receipt), "missing"] };
+  assert.throws(() => applyCardDecision(empty(), multi, [payment], [receipt], day), rejects(400));
+  assert.throws(() => applyCardDecision(empty(), { ...multi, invoiceKeys: [invoiceKey(receipt), invoiceKey(receipt)] },
+    [payment], [receipt], day), rejects(400));
+  assert.throws(() => applyCardDecision(empty(), { ...multi, invoiceKey: invoiceKey(receipt) },
+    [payment], [receipt], day), rejects(400));
+  assert.throws(() => applyCardDecision(empty(), { businessDate: day, revision: 0, transactionId: payment.id },
+    [payment], [receipt], day), rejects(400));
 });
 
 test("concurrent devices serialize first writes and cannot assign an invoice twice", async () => {

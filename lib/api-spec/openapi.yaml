@@ -117,7 +117,7 @@ paths:
     put:
       operationId: updateCardReconciliation
       tags: [umsatz]
-      summary: Eine Zuordnung, einen Ausschluss oder automatische Suche speichern
+      summary: Eine oder mehrere Rechnungen, einen Ausschluss oder automatische Suche ohne Passwort speichern
       requestBody:
         required: true
         content:
@@ -133,12 +133,8 @@ paths:
                 $ref: "#/components/schemas/CardReconciliation"
         "400":
           description: Ungültige Zahlung, Rechnung oder Fremdtag
-        "401":
-          description: Falsches Admin-Passwort
         "409":
           description: Veraltete Version oder Rechnung bereits vergeben
-        "429":
-          description: Zu viele Passwortversuche
         "500":
           description: Abgleich konnte nicht gespeichert werden
 
@@ -298,6 +294,11 @@ components:
           type: string
           maxLength: 1000
           description: Leere Zeichenfolge bedeutet explizit nicht zuordnen
+        invoiceKeys:
+          type: array
+          maxItems: 100
+          items: { type: string, minLength: 1, maxLength: 1000 }
+          description: Alle zugeordneten Rechnungen; fehlt bei älteren Einzelzuordnungen
     CardReconciliation:
       type: object
       required: [businessDate, revision, decisions]
@@ -355,9 +356,8 @@ components:
           $ref: "#/components/schemas/HistoricalSource"
     CardReconciliationUpdate:
       type: object
-      required: [adminPassword, businessDate, revision, transactionId, invoiceKey]
+      required: [businessDate, revision, transactionId]
       properties:
-        adminPassword: { type: string, minLength: 1, maxLength: 1024 }
         businessDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
         revision: { type: integer, minimum: 0 }
         transactionId: { type: string, minLength: 1, maxLength: 200 }
@@ -365,6 +365,11 @@ components:
           type: [string, "null"]
           maxLength: 1000
           description: null stellt automatische Suche wieder her; leer schließt aus
+        invoiceKeys:
+          type: [array, "null"]
+          maxItems: 100
+          items: { type: string, minLength: 1, maxLength: 1000 }
+          description: null stellt automatische Suche wieder her; leere Liste schließt aus. Entweder invoiceKeys oder das bisherige invoiceKey angeben.
     HealthStatus:
       type: object
       properties:

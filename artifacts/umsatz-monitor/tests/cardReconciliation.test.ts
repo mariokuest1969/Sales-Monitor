@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { invoiceKey, reconcileCards, formatCardTime, type CardPayment, type CardInvoice } from "../src/lib/cardReconciliation";
+import { invoiceKey, reconcileCards, formatCardTime, cardReconciliationCsvRows, type CardPayment, type CardInvoice } from "../src/lib/cardReconciliation";
 
 const payment = (values: Partial<CardPayment> = {}): CardPayment => ({
   id: "tx-1", amount: 55, currency: "EUR", status: "SUCCESSFUL",
@@ -9,6 +9,38 @@ const payment = (values: Partial<CardPayment> = {}): CardPayment => ({
 const invoice = (values: Partial<CardInvoice> = {}): CardInvoice => ({
   bonNr: "123", tableId: "T1", timestamp: "2026-07-31T21:10:00Z",
   paymentType: "Kartenzahlung", brutto: 50, ...values,
+});
+
+test("groups multiple invoices, sums cents once and exports every invoice and table", () => {
+  const first = invoice({ brutto: 30.10 });
+  const second = invoice({ bonNr: "124", tableId: "T2", brutto: 20.20 });
+  const result = reconcileCards([payment({ amount: 55.50 })], [first, second],
+    { "tx-1": [invoiceKey(first), invoiceKey(second)] });
+  assert.equal(result.rows[0].invoices.length, 2);
+  assert.equal(result.rows[0].invoiceAmount, 50.30);
+  assert.equal(result.invoiceTotal, 50.30);
+  assert.equal(result.tipTotal, 5.20);
+  const rows = cardReconciliationCsvRows(result);
+  assert.deepEqual(rows[1].slice(4, 8), ["123 + 124", "T1 + T2", "50,30", "5,20"]);
+});
+
+test("missing invoices never create a partial-group tip or release the group's remaining invoices", () => {
+  const first = invoice();
+  const result = reconcileCards([payment(), payment({ id: "tx-2" })], [first],
+    { "tx-1": [invoiceKey(first), "missing"] });
+  assert.equal(result.rows.find(row => row.tx.id === "tx-1")!.invoiceAmount, null);
+  assert.equal(result.tipTotal, 0);
+  assert.equal(result.unmatchedCount, 2);
+});
+
+test("group shortfalls are not negative tips and empty groups explicitly exclude", () => {
+  const first = invoice();
+  const second = invoice({ bonNr: "124", brutto: 20 });
+  const result = reconcileCards([payment()], [first, second], { "tx-1": [invoiceKey(first), invoiceKey(second)] });
+  assert.equal(result.rows[0].difference, -15);
+  assert.equal(result.rows[0].tip, null);
+  assert.equal(result.shortfallTotal, -15);
+  assert.equal(reconcileCards([payment()], [first], { "tx-1": [] }).rows[0].assignment, "Ausgeschlossen");
 });
 
 test("matches Berlin summer time despite the journal's false UTC suffix and sums tips in cents", () => {

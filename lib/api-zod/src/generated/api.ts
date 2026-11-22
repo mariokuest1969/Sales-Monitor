@@ -111,6 +111,10 @@ export const getCardReconciliationResponseDecisionsItemTransactionIdMax = 200;
 
 export const getCardReconciliationResponseDecisionsItemInvoiceKeyMax = 1000;
 
+export const getCardReconciliationResponseDecisionsItemInvoiceKeysItemMax = 1000;
+
+export const getCardReconciliationResponseDecisionsItemInvoiceKeysMax = 100;
+
 
 
 export const GetCardReconciliationResponse = zod.object({
@@ -118,16 +122,15 @@ export const GetCardReconciliationResponse = zod.object({
   "revision": zod.number().int().min(getCardReconciliationResponseRevisionMin),
   "decisions": zod.array(zod.object({
   "transactionId": zod.string().min(1).max(getCardReconciliationResponseDecisionsItemTransactionIdMax),
-  "invoiceKey": zod.string().max(getCardReconciliationResponseDecisionsItemInvoiceKeyMax).describe('Leere Zeichenfolge bedeutet explizit nicht zuordnen')
+  "invoiceKey": zod.string().max(getCardReconciliationResponseDecisionsItemInvoiceKeyMax).describe('Leere Zeichenfolge bedeutet explizit nicht zuordnen'),
+  "invoiceKeys": zod.array(zod.string().min(1).max(getCardReconciliationResponseDecisionsItemInvoiceKeysItemMax)).max(getCardReconciliationResponseDecisionsItemInvoiceKeysMax).optional().describe('Alle zugeordneten Rechnungen; fehlt bei älteren Einzelzuordnungen')
 }))
 })
 
 
 /**
- * @summary Eine Zuordnung, einen Ausschluss oder automatische Suche speichern
+ * @summary Eine oder mehrere Rechnungen, einen Ausschluss oder automatische Suche ohne Passwort speichern
  */
-export const updateCardReconciliationBodyAdminPasswordMax = 1024;
-
 export const updateCardReconciliationBodyBusinessDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updateCardReconciliationBodyRevisionMin = 0;
 
@@ -135,14 +138,18 @@ export const updateCardReconciliationBodyTransactionIdMax = 200;
 
 export const updateCardReconciliationBodyInvoiceKeyMax = 1000;
 
+export const updateCardReconciliationBodyInvoiceKeysItemMax = 1000;
+
+export const updateCardReconciliationBodyInvoiceKeysMax = 100;
+
 
 
 export const UpdateCardReconciliationBody = zod.object({
-  "adminPassword": zod.string().min(1).max(updateCardReconciliationBodyAdminPasswordMax),
   "businessDate": zod.string().regex(updateCardReconciliationBodyBusinessDateRegExp),
   "revision": zod.number().int().min(updateCardReconciliationBodyRevisionMin),
   "transactionId": zod.string().min(1).max(updateCardReconciliationBodyTransactionIdMax),
-  "invoiceKey": zod.string().max(updateCardReconciliationBodyInvoiceKeyMax).nullable().describe('null stellt automatische Suche wieder her; leer schließt aus')
+  "invoiceKey": zod.string().max(updateCardReconciliationBodyInvoiceKeyMax).nullish().describe('null stellt automatische Suche wieder her; leer schließt aus'),
+  "invoiceKeys": zod.array(zod.string().min(1).max(updateCardReconciliationBodyInvoiceKeysItemMax)).max(updateCardReconciliationBodyInvoiceKeysMax).nullish().describe('null stellt automatische Suche wieder her; leere Liste schließt aus. Entweder invoiceKeys oder das bisherige invoiceKey angeben.')
 })
 
 export const updateCardReconciliationResponseBusinessDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
@@ -152,6 +159,10 @@ export const updateCardReconciliationResponseDecisionsItemTransactionIdMax = 200
 
 export const updateCardReconciliationResponseDecisionsItemInvoiceKeyMax = 1000;
 
+export const updateCardReconciliationResponseDecisionsItemInvoiceKeysItemMax = 1000;
+
+export const updateCardReconciliationResponseDecisionsItemInvoiceKeysMax = 100;
+
 
 
 export const UpdateCardReconciliationResponse = zod.object({
@@ -159,7 +170,8 @@ export const UpdateCardReconciliationResponse = zod.object({
   "revision": zod.number().int().min(updateCardReconciliationResponseRevisionMin),
   "decisions": zod.array(zod.object({
   "transactionId": zod.string().min(1).max(updateCardReconciliationResponseDecisionsItemTransactionIdMax),
-  "invoiceKey": zod.string().max(updateCardReconciliationResponseDecisionsItemInvoiceKeyMax).describe('Leere Zeichenfolge bedeutet explizit nicht zuordnen')
+  "invoiceKey": zod.string().max(updateCardReconciliationResponseDecisionsItemInvoiceKeyMax).describe('Leere Zeichenfolge bedeutet explizit nicht zuordnen'),
+  "invoiceKeys": zod.array(zod.string().min(1).max(updateCardReconciliationResponseDecisionsItemInvoiceKeysItemMax)).max(updateCardReconciliationResponseDecisionsItemInvoiceKeysMax).optional().describe('Alle zugeordneten Rechnungen; fehlt bei älteren Einzelzuordnungen')
 }))
 })
 
@@ -181,6 +193,10 @@ export const getCardReconciliationDayResponseReconciliationDecisionsItemTransact
 
 export const getCardReconciliationDayResponseReconciliationDecisionsItemInvoiceKeyMax = 1000;
 
+export const getCardReconciliationDayResponseReconciliationDecisionsItemInvoiceKeysItemMax = 1000;
+
+export const getCardReconciliationDayResponseReconciliationDecisionsItemInvoiceKeysMax = 100;
+
 
 
 export const GetCardReconciliationDayResponse = zod.object({
@@ -191,7 +207,8 @@ export const GetCardReconciliationDayResponse = zod.object({
   "revision": zod.number().int().min(getCardReconciliationDayResponseReconciliationRevisionMin),
   "decisions": zod.array(zod.object({
   "transactionId": zod.string().min(1).max(getCardReconciliationDayResponseReconciliationDecisionsItemTransactionIdMax),
-  "invoiceKey": zod.string().max(getCardReconciliationDayResponseReconciliationDecisionsItemInvoiceKeyMax).describe('Leere Zeichenfolge bedeutet explizit nicht zuordnen')
+  "invoiceKey": zod.string().max(getCardReconciliationDayResponseReconciliationDecisionsItemInvoiceKeyMax).describe('Leere Zeichenfolge bedeutet explizit nicht zuordnen'),
+  "invoiceKeys": zod.array(zod.string().min(1).max(getCardReconciliationDayResponseReconciliationDecisionsItemInvoiceKeysItemMax)).max(getCardReconciliationDayResponseReconciliationDecisionsItemInvoiceKeysMax).optional().describe('Alle zugeordneten Rechnungen; fehlt bei älteren Einzelzuordnungen')
 }))
 }),
   "invoices": zod.array(zod.object({
