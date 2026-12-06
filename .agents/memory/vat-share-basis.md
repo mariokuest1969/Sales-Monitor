@@ -15,8 +15,8 @@ For the daily closing CSV, the user confirmed that vouchers must be separate: to
 
 **How to apply:** Use this basis for both whole-day and time-period percentages, as well as per-invoice percentages in the table-sorted live feed.
 
-The payment-status control total is cash plus card payments plus open invoices plus redeemed vouchers minus sold vouchers.
+The payment-status control total is cash plus card payments plus open invoices MINUS redeemed vouchers PLUS sold vouchers (article 9002).
 
-**Why:** The user requested this control sum and confirmed that positive tax-free amounts in this restaurant are exclusively sold vouchers. Their proceeds are already included in cash/card payments.
+**Why:** The user explicitly corrected the direction: “eingelöste gutscheine müssen von der gesamtsumme abgezogen werden und verkaufte, artikel nummer 9002, dazugerechnet werden”. They also confirmed positive tax-free amounts here are exclusively sold vouchers. Do not substitute an accounting-derived opposite convention.
 
-**How to apply:** Reverse the signed voucher balance for this total: negative means redeemed (add), positive means sold (subtract). Keep VAT calculations unchanged and never treat missing payment data as zero. The journal's single balance is not a separate breakdown of simultaneous sales and redemptions.
+**How to apply:** Add the signed voucher balance exactly once: negative means redeemed (subtract), positive means sold (add). Keep VAT calculations unchanged and never treat missing payment data as zero. The journal's single balance is not a separate breakdown of simultaneous sales and redemptions.

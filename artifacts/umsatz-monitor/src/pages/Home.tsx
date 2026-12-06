@@ -1054,7 +1054,7 @@ export default function Home() {
                       <div className="min-w-0">
                         <div className="font-medium text-sm">Gutscheine eingelöst</div>
                         <div className="text-[11px] text-muted-foreground">
-                          Wird zur Gesamtsumme addiert · Nicht in der 7/19%-Aufteilung
+                          Gutschein-Saldo · Wird von der Gesamtsumme abgezogen
                         </div>
                       </div>
                     </div>
@@ -1068,8 +1068,8 @@ export default function Home() {
                     <div className="flex items-center gap-3">
                       <Tag className="w-5 h-5 text-sky-400" />
                       <div>
-                        <span className="font-medium text-sm">Gutscheine verkauft</span>
-                        <div className="text-[11px] text-muted-foreground">Wird von der Gesamtsumme abgezogen · Nicht in der 7/19%-Aufteilung</div>
+                        <span className="font-medium text-sm">Gutscheine verkauft · Artikel 9002</span>
+                        <div className="text-[11px] text-muted-foreground">Gutschein-Saldo · Wird zur Gesamtsumme addiert</div>
                       </div>
                     </div>
                     <span className="font-mono font-semibold text-lg text-sky-400">{formatEur(summary?.umsatzfrei)}</span>
@@ -1086,8 +1086,9 @@ export default function Home() {
                   <div className="min-w-0">
                     <div className="text-sm font-semibold">Gesamtsumme</div>
                     <div className="text-[11px] text-muted-foreground">
-                      Bar + Kreditkarte + offene Rechnungen + eingelöste Gutscheine − verkaufte Gutscheine
+                      Bar + Kreditkarte + offene Rechnungen − eingelöste Gutscheine + verkaufte Gutscheine (9002)
                     </div>
+                    <div className="text-[11px] text-muted-foreground">Gutscheinverkäufe und Einlösungen werden im Kassensaldo miteinander verrechnet.</div>
                     {paymentsTotal === null && <div className="text-[11px] text-amber-400">Aktuelle Zahlungsdaten nicht vollständig verfügbar</div>}
                   </div>
                   <span className="font-mono text-lg font-bold text-primary">
