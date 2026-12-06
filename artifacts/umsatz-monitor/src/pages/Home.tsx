@@ -1047,32 +1047,32 @@ export default function Home() {
                       : (summary?.cash ?? 0))}
                   </span>
                 </div>
-                {(summary?.umsatzfrei ?? 0) < 0 && (
+                {(
                   <div className="flex flex-wrap gap-3 items-center justify-between bg-violet-500/10 p-3 rounded-lg border border-violet-500/20">
                     <div className="min-w-0 flex items-center gap-3">
                       <Tag className="w-5 h-5 shrink-0 text-violet-400" />
                       <div className="min-w-0">
                         <div className="font-medium text-sm">Gutscheine eingelöst</div>
                         <div className="text-[11px] text-muted-foreground">
-                          Gutschein-Saldo · Wird von der Gesamtsumme abgezogen
+                          Artikel 9003 · Wird von der Gesamtsumme abgezogen
                         </div>
                       </div>
                     </div>
                     <span className="font-mono font-semibold text-lg text-violet-400">
-                      {formatEur(Math.abs(summary?.umsatzfrei ?? 0))}
+                      {summary?.voucherRedemptions == null ? "—" : formatEur(summary.voucherRedemptions)}
                     </span>
                   </div>
                 )}
-                {(summary?.umsatzfrei ?? 0) > 0 && (
+                {(
                   <div className="flex flex-wrap gap-3 items-center justify-between bg-sky-500/10 p-3 rounded-lg border border-sky-500/20">
                     <div className="flex items-center gap-3">
                       <Tag className="w-5 h-5 text-sky-400" />
                       <div>
                         <span className="font-medium text-sm">Gutscheine verkauft · Artikel 9002</span>
-                        <div className="text-[11px] text-muted-foreground">Gutschein-Saldo · Wird zur Gesamtsumme addiert</div>
+                        <div className="text-[11px] text-muted-foreground">Wird zur Gesamtsumme addiert</div>
                       </div>
                     </div>
-                    <span className="font-mono font-semibold text-lg text-sky-400">{formatEur(summary?.umsatzfrei)}</span>
+                    <span className="font-mono font-semibold text-lg text-sky-400">{summary?.voucherSales == null ? "—" : formatEur(summary.voucherSales)}</span>
                   </div>
                 )}
                 <div className="flex flex-wrap gap-3 items-center justify-between bg-muted/20 p-3 rounded-lg border border-border/40">
@@ -1088,7 +1088,9 @@ export default function Home() {
                     <div className="text-[11px] text-muted-foreground">
                       Bar + Kreditkarte + offene Rechnungen − eingelöste Gutscheine + verkaufte Gutscheine (9002)
                     </div>
-                    <div className="text-[11px] text-muted-foreground">Gutscheinverkäufe und Einlösungen werden im Kassensaldo miteinander verrechnet.</div>
+                    {summary && (summary.voucherSales == null || summary.voucherRedemptions == null) && (
+                      <div className="text-[11px] text-amber-400">Gutscheinaufteilung nicht verfügbar: Einzelbuchungen und Kassensaldo stimmen nicht überein.</div>
+                    )}
                     {paymentsTotal === null && <div className="text-[11px] text-amber-400">Aktuelle Zahlungsdaten nicht vollständig verfügbar</div>}
                   </div>
                   <span className="font-mono text-lg font-bold text-primary">

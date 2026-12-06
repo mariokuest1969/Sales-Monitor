@@ -33,6 +33,16 @@ export interface UmsatzSummary {
   offene: number;
   /** Steuerfreie Umsätze */
   umsatzfrei: number;
+  /**
+     * Gutscheinverkäufe Artikel 9002 nach Stornos; null bei nicht auflösbarem Kassensaldo
+     * @nullable
+     */
+  voucherSales?: number | null;
+  /**
+     * Gutscheineinlösungen Artikel 9003 nach Stornos als Abzugsbetrag; null bei nicht auflösbarem Kassensaldo
+     * @nullable
+     */
+  voucherRedemptions?: number | null;
   /** Anzahl Rechnungen */
   countOfBill: number;
   /** Anzahl Gäste */

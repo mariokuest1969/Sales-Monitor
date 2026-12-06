@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { getDropboxCachePath, getDropboxSourcePath } from "./dropboxSync";
+import { voucherTotals } from "./voucherTotals";
 
 export interface UmsatzSummary {
   restaurant: string;
@@ -16,6 +17,8 @@ export interface UmsatzSummary {
   cash: number;
   offene: number;
   umsatzfrei: number;
+  voucherSales?: number | null;
+  voucherRedemptions?: number | null;
   countOfBill: number;
   countOfGuests: number;
   averageStayMin: number;
@@ -164,6 +167,7 @@ export function parseUmsatzSummary(): UmsatzSummary {
     cash: parseGermanNumber(summary["XAbschlagCash"] ?? "0"),
     offene: parseGermanNumber(summary["XAbschlagOffene"] ?? "0"),
     umsatzfrei: parseGermanNumber(summary["Umsatzfrei"] ?? "0"),
+    ...voucherTotals(lines, parseGermanNumber(summary["Umsatzfrei"] ?? "0")),
     countOfBill: parseInt(summary["CountOfBill"] ?? "0", 10) || 0,
     countOfGuests: parseInt(summary["CountOfGuests"] ?? "0", 10) || 0,
     averageStayMin: parseMinutes(summary["AverageStay"] ?? "0"),

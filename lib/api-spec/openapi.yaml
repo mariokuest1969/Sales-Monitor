@@ -444,6 +444,12 @@ components:
         umsatzfrei:
           type: number
           description: Steuerfreie Umsätze
+        voucherSales:
+          type: ["number", "null"]
+          description: Gutscheinverkäufe Artikel 9002 nach Stornos; null bei nicht auflösbarem Kassensaldo
+        voucherRedemptions:
+          type: ["number", "null"]
+          description: Gutscheineinlösungen Artikel 9003 nach Stornos als Abzugsbetrag; null bei nicht auflösbarem Kassensaldo
         countOfBill:
           type: integer
           description: Anzahl Rechnungen

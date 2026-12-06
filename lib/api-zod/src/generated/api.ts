@@ -35,6 +35,8 @@ export const GetUmsatzSummaryResponse = zod.object({
   "cash": zod.number().describe('Barzahlungen'),
   "offene": zod.number().describe('Offene Rechnungen'),
   "umsatzfrei": zod.number().describe('Steuerfreie Umsätze'),
+  "voucherSales": zod.number().nullish().describe('Gutscheinverkäufe Artikel 9002 nach Stornos; null bei nicht auflösbarem Kassensaldo'),
+  "voucherRedemptions": zod.number().nullish().describe('Gutscheineinlösungen Artikel 9003 nach Stornos als Abzugsbetrag; null bei nicht auflösbarem Kassensaldo'),
   "countOfBill": zod.number().int().describe('Anzahl Rechnungen'),
   "countOfGuests": zod.number().int().describe('Anzahl Gäste'),
   "averageStayMin": zod.number().describe('Durchschnittliche Aufenthaltsdauer in Minuten'),

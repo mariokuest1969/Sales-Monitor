@@ -14,6 +14,7 @@ const testFiles = [
   "cardReconciliation.test.ts",
   "historicalReconciliation.test.ts",
   "sumupResilience.test.ts",
+  "voucherTotals.test.ts",
   "../../umsatz-monitor/tests/cardReconciliation.test.ts",
   "../../umsatz-monitor/tests/paymentStatus.test.ts",
 ];
