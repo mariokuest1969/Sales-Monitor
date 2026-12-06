@@ -229,9 +229,24 @@ describe("daily archive safeguards", () => {
     assert.match(entries.get("tagesabschluss_2026-07-31.csv") ?? "", /"15:00–17:00"/);
     assert.match(entries.get("tagesabschluss_2026-07-31.csv") ?? "", /"17:00–Tagesende"/);
     assert.match(entries.get("tagesabschluss_2026-07-31.csv") ?? "", /"Gutschein \/ steuerfrei \(%\)"/);
+    const summaryCsv = entries.get("tagesabschluss_2026-07-31.csv") ?? "";
+    assert.match(summaryCsv, /"Gutscheine verkauft \(Artikel 9002\)";"0,00";"Wird addiert"/);
+    assert.match(summaryCsv, /"Gutscheine eingelöst \(Artikel 9003\)";"0,00";"Wird abgezogen"/);
+    assert.match(summaryCsv, /"Gesamtsumme Zahlungsstatus";"123,45"/);
     assert.match(entries.get("bon_feed.csv") ?? "", /"Artikel A"/);
     assert.match(entries.get("rechnungsjournal.csv") ?? "", /"Kartenzahlung"/);
     assert.match(entries.get("offene_rechnungen.csv") ?? "", /"T2"/);
+  });
+
+  test("daily summary leaves disconnected SumUp and its control total unavailable", async () => {
+    let uploaded: Buffer | undefined;
+    await runDailyArchiveUpload(new Date("2026-07-31T21:59:12.000Z"),
+      async (_destination, content) => { uploaded = content; },
+      { ...noExternalData, isSumupConnected: async () => false });
+    const csv = localZipEntries(uploaded!).get("tagesabschluss_2026-07-31.csv")!;
+    assert.match(csv, /"Kartenzahlungen \(SumUp\)";"Nicht verfügbar"/);
+    assert.match(csv, /"Gesamtsumme Zahlungsstatus";"Nicht verfügbar"/);
+    assert.match(csv, /"Gutscheine verkauft \(Artikel 9002\)";"0,00"/);
   });
 
   test("suppresses overlapping uploads and subsequent uploads after success", async () => {

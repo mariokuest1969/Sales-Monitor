@@ -1,5 +1,6 @@
 import { invoiceKey, berlinBusinessDate, isEligibleCardPayment } from "./cardIdentity";
 export { invoiceKey } from "./cardIdentity";
+export const CARD_SUGGESTION_WINDOW_MINUTES = 5;
 
 /** Reads new multi-invoice decisions and existing saved single-invoice decisions. */
 export function decisionInvoiceKeys(decision: { invoiceKey?: string | null; invoiceKeys?: string[] | null }): string[] {
@@ -80,11 +81,13 @@ export function reconcileCards<T extends CardPayment, R extends CardInvoice>(
     if (!eligible(tx) || Object.hasOwn(overrides, tx.id)) continue;
     const txTime = localClock(tx.timestamp, "sumup");
     const options = availableInvoices.filter(invoice => {
-      if (used.has(invoiceKey(invoice)) || !/karte|card|\bec\b|kredit|debit|sumup|visa|master|maestro/i.test(invoice.paymentType)) return false;
+      // This POS also marks card-settled receipts as "bar". Its payment label
+      // cannot reliably exclude a receipt from a time-based suggestion.
+      if (used.has(invoiceKey(invoice))) return false;
       const receiptTime = localClock(invoice.timestamp, "journal");
       return Number.isFinite(txTime) && Number.isFinite(receiptTime)
         && Math.floor(txTime / 86_400_000) === Math.floor(receiptTime / 86_400_000)
-        && Math.abs(txTime - receiptTime) <= 10 * 60_000
+        && Math.abs(txTime - receiptTime) <= CARD_SUGGESTION_WINDOW_MINUTES * 60_000
         && cents(tx.amount) >= cents(invoice.brutto);
     });
     candidates.set(tx.id, options);
@@ -118,6 +121,12 @@ export function reconcileCards<T extends CardPayment, R extends CardInvoice>(
         tip: difference !== null && difference >= 0 ? difference / 100 : null,
         automatic: invoice !== null && !hasDecision,
         ambiguous: !invoice && (candidates.get(tx.id)?.length ?? 0) > 0,
+        candidateInvoices: [...(candidates.get(tx.id) ?? [])].sort((a, b) =>
+          Math.abs(localClock(tx.timestamp, "sumup") - localClock(a.timestamp, "journal"))
+          - Math.abs(localClock(tx.timestamp, "sumup") - localClock(b.timestamp, "journal"))),
+        timeGapSeconds: invoice
+          ? Math.round(Math.abs(localClock(tx.timestamp, "sumup") - localClock(invoice.timestamp, "journal")) / 1000)
+          : null,
         assignment,
       };
     });

@@ -1,7 +1,7 @@
 import path from "path";
 import {
   revenueCsvRows, berlinBusinessDate, berlinDayBounds,
-  reconcileCards, cardReconciliationCsvRows, decisionInvoiceKeys,
+  reconcileCards, cardReconciliationCsvRows, decisionInvoiceKeys, paymentStatusCsvRows,
 } from "@workspace/umsatz-reporting";
 import {
   parseBonpos,
@@ -14,6 +14,7 @@ import { uploadBufferToDropbox } from "./dropboxUpload";
 import { logger, logOperatorAlert } from "./logger";
 import { fetchAllTodayTransactions } from "../routes/sumup";
 import { readCardReconciliation } from "./cardReconciliation";
+import { getSumupApiKey } from "./sumupCredentials";
 
 interface ArchiveFile {
   filename: string;
@@ -29,11 +30,13 @@ export type ArchiveUploader = (
 export interface DailyArchiveSources {
   fetchTransactions: typeof fetchAllTodayTransactions;
   readReconciliation: typeof readCardReconciliation;
+  isSumupConnected?: () => Promise<boolean>;
 }
 
 const defaultSources: DailyArchiveSources = {
   fetchTransactions: fetchAllTodayTransactions,
   readReconciliation: readCardReconciliation,
+  isSumupConnected: async () => Boolean(await getSumupApiKey()),
 };
 
 export interface DailyArchiveSchedulerOptions {
@@ -185,6 +188,20 @@ async function buildArchiveFiles(now: Date, sources: DailyArchiveSources): Promi
   const bonpos = parseBonpos(500);
   const rechnungen = parseRechnungen();
   const offeneRechnungen = parseOffeneRechnungen();
+  const businessDate = berlinBusinessDate(now);
+  // Strict decision reads precede even external payment requests.
+  const saved = await sources.readReconciliation(businessDate);
+  if (saved.businessDate !== businessDate) {
+    throw new Error("Stored reconciliation day does not match the archive business date");
+  }
+  const range = berlinDayBounds(now);
+  const sumupTransactions = (await sources.fetchTransactions(range))
+    .filter(transaction => berlinBusinessDate(transaction.timestamp) === businessDate)
+    .map(transaction => ({ ...transaction, paymentType: transaction.payment_type }));
+  const hasCardSource = sources.isSumupConnected ? await sources.isSumupConnected() : true;
+  const cardAmount = hasCardSource
+    ? Math.round(sumupTransactions.reduce((sum, transaction) => sum + transaction.amount, 0) * 100) / 100
+    : null;
   const files: ArchiveFile[] = [];
   const dateLabel = `${berlinParts(now)["day"]}.${berlinParts(now)["month"]}.${berlinParts(now)["year"]}`;
 
@@ -195,17 +212,10 @@ async function buildArchiveFiles(now: Date, sources: DailyArchiveSources): Promi
     ["19% Getränke", decimal(summary.brutto19), decimal(summary.netto19), decimal(summary.vat19)],
     ["7% Speisen", decimal(summary.brutto7), decimal(summary.netto7), decimal(summary.vat7)],
   ];
-  if (summary.umsatzfrei > 0) {
-    summaryRows.push(["Steuerfrei", decimal(summary.umsatzfrei), decimal(summary.umsatzfrei), "0,00"]);
-  } else if (summary.umsatzfrei < 0) {
-    summaryRows.push(["Gutscheine eingelöst", decimal(summary.umsatzfrei), decimal(summary.umsatzfrei), "0,00"]);
-  }
   summaryRows.push(
     ["Gesamt", decimal(summary.brutto19 + summary.brutto7), decimal(summary.netto19 + summary.netto7), decimal(summary.vat)],
     [],
-    ["Zahlungsstatus", "Betrag (EUR)"],
-    ["Barzahlungen (laut Kasse)", decimal(summary.cash)],
-    ["Offene Rechnungen", decimal(summary.offene)],
+    ...paymentStatusCsvRows(summary, cardAmount),
     [],
     ["KPIs", "Wert"],
     ["Rechnungen", String(summary.countOfBill)],
@@ -238,7 +248,7 @@ async function buildArchiveFiles(now: Date, sources: DailyArchiveSources): Promi
   }
 
   if (rechnungen.length > 0) {
-    const rows: string[][] = [["Zeit", "Bon-Nr.", "Tisch", "Eröffnet", "Zahlungsart", "Brutto 19%", "Netto 19%", "MwSt 19%", "Brutto 7%", "Netto 7%", "MwSt 7%", "Steuerfrei", "Gesamt (EUR)"]];
+    const rows: string[][] = [["Zeit", "Bon-Nr.", "Tisch", "Eröffnet", "Zahlungsart", "Brutto 19%", "Netto 19%", "MwSt 19%", "Brutto 7%", "Netto 7%", "MwSt 7%", "Gutschein-Saldo (Verkauf minus Einlösung)", "Gesamt (EUR)"]];
     for (const rechnung of rechnungen) {
       rows.push([
         journalTime(rechnung.timestamp),
@@ -269,16 +279,6 @@ async function buildArchiveFiles(now: Date, sources: DailyArchiveSources): Promi
     files.push({ filename: "offene_rechnungen.csv", content: csvContent(rows) });
   }
 
-  const businessDate = berlinBusinessDate(now);
-  // Strict reads deliberately abort before uploading if decisions cannot be read.
-  const saved = await sources.readReconciliation(businessDate);
-  if (saved.businessDate !== businessDate) {
-    throw new Error("Stored reconciliation day does not match the archive business date");
-  }
-  const range = berlinDayBounds(now);
-  const sumupTransactions = (await sources.fetchTransactions(range))
-    .filter(transaction => berlinBusinessDate(transaction.timestamp) === businessDate)
-    .map(transaction => ({ ...transaction, paymentType: transaction.payment_type }));
   if (sumupTransactions.length > 0) {
     const overrides = Object.fromEntries(saved.decisions.map(decision => [decision.transactionId, decisionInvoiceKeys(decision)]));
     const rows = cardReconciliationCsvRows(reconcileCards(

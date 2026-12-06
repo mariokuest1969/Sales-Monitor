@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { berlinBusinessDate, berlinDayBounds, invoiceKey, decisionInvoiceKeys } from "@workspace/umsatz-reporting";
+import { berlinBusinessDate, berlinDayBounds, invoiceKey, decisionInvoiceKeys, paymentDecimal } from "@workspace/umsatz-reporting";
 import { like } from "drizzle-orm";
 import { appSettingsTable, db } from "@workspace/db";
 import { getDropboxCachePath } from "./dropboxSync";
@@ -44,6 +44,14 @@ export function collectMonthlyJournalRecords(now = new Date()): ArchiveRecord[] 
         summary.restaurant, ...[summary.brutto19, summary.brutto7, summary.netto19, summary.netto7,
           summary.vat19, summary.vat7, summary.umsatzfrei, summary.cash, summary.offene].map(decimal),
         String(summary.countOfBill), String(summary.countOfGuests), decimal(summary.averageStayMin),
+      ]));
+      rows.push(record("gutscheine", day, "summary", [
+        paymentDecimal(summary.voucherSales), paymentDecimal(summary.voucherRedemptions),
+        decimal(summary.umsatzfrei),
+        summary.voucherSales == null || summary.voucherRedemptions == null
+          ? "Aufteilung nicht verfügbar; Einzelbuchungen erklären Kassensaldo nicht vollständig"
+          : "Mit Kassensaldo abgeglichen",
+        "Verkäufe addieren; Einlösungen abziehen; Saldo nicht zusätzlich addieren. Momentaufnahme; neueste Version je Tag verwenden.",
       ]));
       const positionCounts = new Map<string, number>();
       for (const item of parseBonpos(Number.MAX_SAFE_INTEGER)) {

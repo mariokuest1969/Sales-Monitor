@@ -105,7 +105,8 @@ test("partial payment, cash, foreign currency, failed status, date and time mism
   ]) {
     assert.equal(reconcileCards([tx], [invoice()]).unmatchedCount, 1);
   }
-  assert.equal(reconcileCards([payment()], [invoice({ paymentType: "bar" })]).unmatchedCount, 1);
+  // The POS payment label is not reliable: card-settled receipts are marked "bar" too.
+  assert.equal(reconcileCards([payment()], [invoice({ paymentType: "bar" })]).unmatchedCount, 0);
   assert.equal(reconcileCards([payment()], [invoice({ bonNr: " " })]).unmatchedCount, 1);
 });
 
@@ -136,4 +137,48 @@ test("empty inputs are safe", () => {
 test("saved manual assignments cannot bypass the same-day rule", () => {
   const foreign = invoice({ timestamp: "2026-07-30T21:10:00Z" });
   assert.equal(reconcileCards([payment()], [foreign], { "tx-1": invoiceKey(foreign) }).unmatchedCount, 1);
+});
+
+test("automatically suggests POS cash-labelled invoices within five minutes on either side", () => {
+  for (const timestamp of ["2026-07-31T21:05:00Z", "2026-07-31T21:15:00Z"]) {
+    const receipt = invoice({ timestamp, paymentType: "bar" });
+    const result = reconcileCards([payment()], [receipt]);
+    assert.equal(result.rows[0].invoice, receipt);
+    assert.equal(result.rows[0].automatic, true);
+    assert.equal(result.rows[0].timeGapSeconds, 300);
+    assert.equal(result.rows[0].tip, 5);
+    assert.equal(cardReconciliationCsvRows(result)[1][8], "Automatischer Vorschlag");
+  }
+  for (const timestamp of ["2026-07-31T21:04:59Z", "2026-07-31T21:15:01Z"]) {
+    assert.equal(reconcileCards([payment()], [invoice({ timestamp, paymentType: "bar" })]).unmatchedCount, 1);
+  }
+});
+
+test("time suggestions expose competing receipts nearest first without inventing a tip", () => {
+  const near = invoice({ paymentType: "bar", timestamp: "2026-07-31T21:11:00Z" });
+  const farther = invoice({ bonNr: "124", tableId: "T2", paymentType: "bar", timestamp: "2026-07-31T21:07:00Z" });
+  const result = reconcileCards([payment()], [farther, near]);
+  assert.equal(result.rows[0].invoice, null);
+  assert.equal(result.rows[0].ambiguous, true);
+  assert.deepEqual(result.rows[0].candidateInvoices, [near, farther]);
+  assert.equal(result.invoiceTotal, 0);
+  assert.equal(result.tipTotal, 0);
+});
+
+test("time suggestions never reuse an invoice for two nearby payments", () => {
+  const receipt = invoice({ paymentType: "bar" });
+  const result = reconcileCards([payment(), payment({ id: "tx-2", timestamp: "2026-07-31T19:12:00Z" })], [receipt]);
+  assert.equal(result.unmatchedCount, 2);
+  assert.ok(result.rows.every(row => row.candidateInvoices.length === 1 && row.tip === null));
+});
+
+test("time suggestions preserve manual selections and explicit exclusions", () => {
+  const receipt = invoice({ paymentType: "bar" });
+  const excluded = reconcileCards([payment()], [receipt], { "tx-1": [] });
+  assert.equal(excluded.rows[0].assignment, "Ausgeschlossen");
+  assert.deepEqual(excluded.rows[0].candidateInvoices, []);
+  const manual = invoice({ bonNr: "manual", timestamp: "2026-07-31T20:00:00Z" });
+  const selected = reconcileCards([payment()], [receipt, manual], { "tx-1": invoiceKey(manual) });
+  assert.equal(selected.rows[0].invoice, manual);
+  assert.equal(selected.rows[0].automatic, false);
 });

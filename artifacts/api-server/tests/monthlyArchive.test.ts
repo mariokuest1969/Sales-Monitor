@@ -120,7 +120,21 @@ test("journal fixture is assigned to its original date rather than today's month
   assert.ok(rows.some(row => row.table === "rechnungen"));
   assert.ok(rows.some(row => row.table === "bonpositionen"));
   assert.ok(rows.some(row => row.table === "tageswerte" && row.month === "2026-07"));
+  const vouchers = rows.find(row => row.table === "gutscheine");
+  assert.ok(vouchers);
+  assert.deepEqual(vouchers.values.slice(1, 4), ["0,00", "0,00", "0,00"]);
   for (const row of rows) assert.equal(row.values.length, archiveColumns[row.table].length);
+});
+
+test("separate voucher snapshots append without changing existing daily-value columns", () => {
+  const rows = collectMonthlyJournalRecords(new Date("2026-10-19T12:00:00Z"));
+  const vouchers = rows.filter(row => row.table === "gutscheine");
+  const csv = appendArchiveCsv(null, "gutscheine", events(vouchers))!;
+  const parsed = parseArchiveCsv(csv);
+  assert.ok(parsed[0].includes("Verkauft Artikel 9002 (EUR)"));
+  assert.ok(parsed[0].includes("Eingelöst Artikel 9003 (EUR)"));
+  assert.equal(archiveColumns.tageswerte.length, 14);
+  assert.equal(appendArchiveCsv(csv, "gutscheine", events(vouchers)), null);
 });
 
 test("scheduler flushes the durable backlog even when capture fails and retries", async () => {

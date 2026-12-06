@@ -24,6 +24,7 @@ export const archiveColumns: Record<string, string[]> = {
   zuordnungen: ["Geschäftstag", "Revision", "Transaktions-ID", "Entscheidung", "Rechnungsschlüssel"],
   kartenabgleich: ["Geschäftstag", "Abgleichrevision", "Transaktions-ID", "Rechnung", "Tisch", "Kartenbetrag", "Rechnungsbetrag", "Trinkgeld", "Fehlbetrag"],
   tageswerte: ["Geschäftstag", "Restaurant", "Brutto 19%", "Brutto 7%", "Netto 19%", "Netto 7%", "MwSt 19%", "MwSt 7%", "Steuerfrei/Gutschein", "Bar laut Kasse", "Offene Rechnungen", "Anzahl Rechnungen", "Gäste laut Kasse", "Aufenthalt (Minuten)"],
+  gutscheine: ["Geschäftstag", "Verkauft Artikel 9002 (EUR)", "Eingelöst Artikel 9003 (EUR)", "Gutschein-Saldo (EUR)", "Prüfung", "Verrechnung"],
   offene_rechnungen: ["Geschäftstag", "Tisch", "Eröffnet", "Positionen", "Offener Betrag", "Datenart"],
   journal: ["Geschäftstag", "Zeilentyp", "Originalzeile"],
   gaeste: ["Geschäftstag", "Originaleintrag"],

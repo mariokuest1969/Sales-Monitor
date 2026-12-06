@@ -1,5 +1,6 @@
 export * from "./cardIdentity";
 export * from "./cardReconciliation";
+export * from "./paymentStatus";
 
 export interface RevenueAmounts {
   brutto19: number;

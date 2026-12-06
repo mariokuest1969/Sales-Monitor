@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { revenueCsvRows, revenueShares, berlinBusinessDate, isEligibleCardPayment } from "@workspace/umsatz-reporting";
+import { revenueCsvRows, revenueShares, berlinBusinessDate, isEligibleCardPayment, paymentStatusCsvRows, CARD_SUGGESTION_WINDOW_MINUTES } from "@workspace/umsatz-reporting";
 import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetRechnungen, useGetOffeneRechnungen, useUpdateSumupApiKey, useStartDropboxOAuth, getGetUmsatzSummaryQueryKey, getGetBonposQueryKey, getGetUmsatzStatusQueryKey, getGetSumupAuthStatusQueryKey, getGetSumupTransactionsQueryKey, getGetRechnungenQueryKey, getGetOffeneRechnungenQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatEur, formatNum, formatPercent, formatTime, formatMinutes } from "@/lib/format";
-import { filterBonFeed } from "@/lib/bonFeed";
+import { filterBonFeed, searchBonFeed } from "@/lib/bonFeed";
 import { paymentStatusTotal } from "@/lib/paymentStatus";
 import { formatCardTime, invoiceKey, reconcileCards, cardReconciliationCsvRows } from "@/lib/cardReconciliation";
 import { useCardDecisions } from "@/hooks/useCardDecisions";
@@ -11,7 +11,7 @@ import { useSumupLiveData } from "@/hooks/useSumupLiveData";
 import { InvoiceAssignment } from "@/components/InvoiceAssignment";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ArrowUpDown, Download, BookOpen, XCircle, KeyRound, Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
+import { Activity, Clock, FileText, Users, Receipt, Coffee, Utensils, Banknote, CreditCard, Tag, ArrowUpDown, Download, BookOpen, XCircle, KeyRound, Eye, EyeOff, Loader2, CheckCircle2, Search } from "lucide-react";
 import { HistoricalCardReconciliation } from "@/components/HistoricalCardReconciliation";
 
 type BonSort = "zeit" | "tisch" | "artikel" | "mwst";
@@ -174,6 +174,7 @@ function formatArchiveTimestamp(date: Date): string {
 export default function Home() {
   const queryClient = useQueryClient();
   const [bonSort, setBonSort] = useState<BonSort>("zeit");
+  const [bonSearch, setBonSearch] = useState("");
   const sumup = useSumupLiveData();
   const sumupAuth = sumup.auth;
   const sumupData = sumup.data;
@@ -374,7 +375,9 @@ export default function Home() {
     isSummaryError ? undefined : summary,
     sumup.ready && sumupData ? sumupData.totalAmount : null,
   );
-  const visibleBonpos = filterBonFeed(bonpos, rechnungen, showTablesWithoutInvoice);
+  const invoiceFilteredBonpos = filterBonFeed(bonpos, rechnungen, showTablesWithoutInvoice);
+  const visibleBonpos = searchBonFeed(invoiceFilteredBonpos, bonSearch);
+  const hasBonSearch = bonSearch.trim().length > 0;
   const bonFeedGesamtAlleTransaktionen = visibleBonpos.reduce(
     (sum, position) => sum + (position.brutto ?? 0),
     0,
@@ -547,12 +550,6 @@ export default function Home() {
         (summary?.netto7 ?? 0).toFixed(2).replace(".", ","),
         (summary?.vat7 ?? 0).toFixed(2).replace(".", ","),
       ],
-      ...(((summary?.umsatzfrei ?? 0) > 0)
-        ? [["Steuerfrei", (summary?.umsatzfrei ?? 0).toFixed(2).replace(".", ","), (summary?.umsatzfrei ?? 0).toFixed(2).replace(".", ","), "0,00"]]
-        : []),
-      ...(((summary?.umsatzfrei ?? 0) < 0)
-        ? [["Gutscheine eingelöst", (summary?.umsatzfrei ?? 0).toFixed(2).replace(".", ","), (summary?.umsatzfrei ?? 0).toFixed(2).replace(".", ","), "0,00"]]
-        : []),
       [
         "Gesamt",
         ((summary?.brutto19 ?? 0) + (summary?.brutto7 ?? 0)).toFixed(2).replace(".", ","),
@@ -560,15 +557,7 @@ export default function Home() {
         (summary?.vat ?? 0).toFixed(2).replace(".", ","),
       ],
       [],
-      ["Zahlungsstatus", "Betrag (EUR)"],
-      ...(sumup.ready
-        ? [
-            ["Kartenzahlungen (SumUp)", (sumupData?.totalAmount ?? 0).toFixed(2).replace(".", ",")],
-            ["Bar Umsatz (berechnet)", Math.max(0, (summary?.brutto ?? 0) + (summary?.umsatzfrei ?? 0) - (sumupData?.totalAmount ?? 0)).toFixed(2).replace(".", ",")],
-          ]
-        : !sumup.disconnected ? [["SumUp-Daten", "Vorübergehend nicht aktuell; Kartenbetrag und berechneter Barumsatz nicht ausgewiesen"]] : []),
-      ["Barzahlungen (laut Kasse)", (summary?.cash ?? 0).toFixed(2).replace(".", ",")],
-      ["Offene Rechnungen", (summary?.offene ?? 0).toFixed(2).replace(".", ",")],
+      ...paymentStatusCsvRows(isSummaryError ? undefined : summary, sumup.ready && sumupData ? sumupData.totalAmount : null),
       [],
       ["KPIs", "Wert"],
       ["Rechnungen", String(summary?.countOfBill ?? 0)],
@@ -603,7 +592,7 @@ export default function Home() {
   }
 
   function getRechnungenCsvRows(): string[][] {
-    const rows: string[][] = [["Start", "Ende", "Verweildauer (Min.)", "Bon-Nr.", "Tisch", "Zahlungsart", "Brutto 19%", "Netto 19%", "MwSt 19%", "Brutto 7%", "Netto 7%", "MwSt 7%", "Steuerfrei", "Gesamt (EUR)"]];
+    const rows: string[][] = [["Start", "Ende", "Verweildauer (Min.)", "Bon-Nr.", "Tisch", "Zahlungsart", "Brutto 19%", "Netto 19%", "MwSt 19%", "Brutto 7%", "Netto 7%", "MwSt 7%", "Gutschein-Saldo (Verkauf minus Einlösung)", "Gesamt (EUR)"]];
     for (const block of getRechnungsZeitbloecke()) {
       for (const r of block.rows) {
         const dauerMinuten = rechnungDauerMinuten(r.openedAt, r.timestamp);
@@ -1295,7 +1284,8 @@ export default function Home() {
                       Transaktions-Journal
                     </div>
                     <p className="px-3 py-2 text-xs text-muted-foreground border-b border-border/40">
-                      Automatische Vorschläge: Kartenzahlung, gleicher Tag, maximal 10 Minuten Zeitabstand und passender Betrag.
+                      Automatische Zeitvorschläge: gleicher Tag, maximal {CARD_SUGGESTION_WINDOW_MINUTES} Minuten vor oder nach der Zahlung, Rechnungsbetrag höchstens Kartenbetrag.
+                      Auch als „bar“ markierte Kassenrechnungen werden berücksichtigt. Bei mehreren Treffern bitte auswählen.
                       Ohne gemeinsame Rechnungs-ID bitte prüfen. Jede Rechnung wird nur einmal verwendet.
                       Trinkgeld = Kartenbetrag − Rechnungsbetrag, nur bei zugeordneten Zahlungen.
                     </p>
@@ -1311,7 +1301,7 @@ export default function Home() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border/30">
-                          {cardReconciliation.rows.map(({ tx, invoice, invoices, invoiceAmount, tip, difference, automatic, ambiguous }) => (
+                          {cardReconciliation.rows.map(({ tx, invoice, invoices, invoiceAmount, tip, difference, automatic, ambiguous, candidateInvoices, timeGapSeconds }) => (
                             <tr key={tx.id} className="hover:bg-muted/20">
                               <td className="px-3 py-2.5">
                                 <div className="font-mono text-xs">{formatCardTime(tx.timestamp)}</div>
@@ -1324,7 +1314,17 @@ export default function Home() {
                                 {invoice && (
                                   <div className="text-xs text-muted-foreground">
                                     {formatTime(invoice.timestamp)} · {automatic ? "Automatischer Vorschlag" : "Manuell zugeordnet"}
+                                    {automatic && timeGapSeconds !== null && ` · Zeitabstand ${Math.floor(timeGapSeconds / 60)} Min. ${timeGapSeconds % 60} Sek.`}
                                   </div>
+                                )}
+                                {!invoice && candidateInvoices.length > 0 && (
+                                  <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
+                                    {candidateInvoices.map(candidate => (
+                                      <li key={invoiceKey(candidate)}>
+                                        Mögliche Rechnung {candidate.bonNr} · Tisch {candidate.tableId} · {formatTime(candidate.timestamp)} · {formatEur(candidate.brutto)}
+                                      </li>
+                                    ))}
+                                  </ul>
                                 )}
                                 <InvoiceAssignment
                                   transactionId={tx.id}
@@ -1572,14 +1572,44 @@ export default function Home() {
               </div>
             </div>
 
+            <div className="px-5 py-3 border-b border-border/50 space-y-2">
+              <label htmlFor="bon-feed-search" className="block text-xs font-medium text-muted-foreground">
+                Im Live-Bon-Feed suchen
+              </label>
+              <div className="relative">
+                <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                <Input
+                  id="bon-feed-search"
+                  type="search"
+                  value={bonSearch}
+                  onChange={event => setBonSearch(event.target.value)}
+                  placeholder="Artikel, Tisch, Warengruppe oder Steuersatz, z. B. 19%"
+                  className="w-full min-w-0 pl-9 pr-11"
+                  aria-describedby="bon-feed-search-help"
+                  onKeyDown={event => { if (event.key === "Escape") setBonSearch(""); }}
+                />
+                {bonSearch && (
+                  <button type="button" aria-label="Bon-Feed-Suche zurücksetzen"
+                    onClick={() => setBonSearch("")}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 p-2 rounded text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                    <XCircle className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              <p id="bon-feed-search-help" className="text-xs text-muted-foreground" aria-live="polite">
+                {hasBonSearch ? `${visibleBonpos.length} von ${invoiceFilteredBonpos.length} Positionen gefunden. ` : ""}
+                Suche in den geladenen Positionen. Mehrere Begriffe kombinierbar. Summen und CSV folgen der Auswahl.
+              </p>
+            </div>
             {!showTablesWithoutInvoice && (
               <p className="px-5 py-2 text-xs text-muted-foreground border-b border-border/50">
-                Nur Tische mit Rechnungsnummer · {bonpos.length - visibleBonpos.length} Positionen ausgeblendet. Gesamtsumme und CSV berücksichtigen nur sichtbare Positionen.
+                Nur Tische mit Rechnungsnummer · {bonpos.length - invoiceFilteredBonpos.length} Positionen ohne Rechnungsnummer ausgeblendet. Gesamtsumme und CSV berücksichtigen nur sichtbare Positionen.
               </p>
             )}
             {visibleBonpos.length === 0 ? (
-              <div className="py-8 flex items-center justify-center text-sm text-muted-foreground italic">
-                {bonpos.length > 0 ? "Keine Positionen für Tische mit Rechnungsnummer · Gesamtsumme 0,00 €" : "Keine Positionen gefunden"}
+              <div className="px-5 py-8 text-center text-sm text-muted-foreground italic" role="status">
+                {hasBonSearch ? "Keine passenden Positionen gefunden · Gesamtsumme 0,00 €"
+                  : bonpos.length > 0 ? "Keine Positionen für Tische mit Rechnungsnummer · Gesamtsumme 0,00 €" : "Keine Positionen gefunden"}
               </div>
             ) : (
               <div data-testid="bon-table-scroll" className="overflow-x-auto">
