@@ -932,20 +932,20 @@ export default function Home() {
                   Tagesabschluss
                 </button>
               </div>
-              <div className="break-words text-3xl sm:text-5xl font-bold font-mono text-foreground tracking-tight">
+              <div data-testid="revenue-gross" className="break-words text-3xl sm:text-5xl font-bold font-mono text-foreground tracking-tight">
                 {formatEur(gesamtBrutto)}
               </div>
             </div>
             <div className="min-w-0 col-span-3 lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-6 bg-card/50 rounded-xl border border-border/50 p-6">
               <div className="min-w-0 break-words">
                 <h3 className="text-sm font-medium text-muted-foreground mb-1">Netto</h3>
-                <div className="text-3xl font-semibold font-mono text-foreground/90">
+                <div data-testid="revenue-net" className="text-3xl font-semibold font-mono text-foreground/90">
                   {formatEur(summary?.netto)}
                 </div>
               </div>
               <div className="min-w-0 break-words">
                 <h3 className="text-sm font-medium text-muted-foreground mb-1">MwSt Gesamt</h3>
-                <div className="text-3xl font-semibold font-mono text-foreground/90">
+                <div data-testid="revenue-vat" className="text-3xl font-semibold font-mono text-foreground/90">
                   {formatEur(summary?.vat)}
                 </div>
               </div>
@@ -1296,7 +1296,7 @@ export default function Home() {
                       Ohne gemeinsame Rechnungs-ID bitte prüfen. Jede Rechnung wird nur einmal verwendet.
                       Trinkgeld = Kartenbetrag − Rechnungsbetrag, nur bei zugeordneten Zahlungen.
                     </p>
-                    <div className="overflow-x-auto">
+                    <div data-testid="card-table-scroll" className="overflow-x-auto">
                       <table className="w-full min-w-[720px] text-sm">
                         <thead className="bg-muted/10 text-xs text-muted-foreground">
                           <tr>
@@ -1432,7 +1432,7 @@ export default function Home() {
                   CSV
                 </button>
               </div>
-              <div className="overflow-x-auto">
+              <div data-testid="invoice-table-scroll" className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border/50 bg-muted/5 text-xs text-muted-foreground">
@@ -1579,7 +1579,7 @@ export default function Home() {
                 {bonpos.length > 0 ? "Keine Positionen für Tische mit Rechnungsnummer · Gesamtsumme 0,00 €" : "Keine Positionen gefunden"}
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div data-testid="bon-table-scroll" className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border/50 bg-muted/5 text-xs text-muted-foreground">

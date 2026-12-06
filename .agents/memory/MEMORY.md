@@ -11,3 +11,4 @@
 - [Decision storage safety](decision-storage-safety.md) — financial decisions need strict, non-destructive reads rather than credential fallback behavior
 - [Code generation compatibility](codegen-compatibility.md) — generator defaults can mismatch installed dependency majors; set compatibility explicitly
 - [Historical reconciliation safety](historical-reconciliation-safety.md) — show saved decisions without inventing historical matches; archive versions and missing sources must remain explicit
+- [Scrollbar test validity](scrollbar-test-validity.md) — headless browsers can hide scrollbars despite disabling overlays; measure the actual reserved gutter
