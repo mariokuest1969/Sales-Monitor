@@ -4,6 +4,7 @@ import { useGetUmsatzSummary, useGetBonpos, useGetUmsatzStatus, useGetRechnungen
 import { useQueryClient } from "@tanstack/react-query";
 import { formatEur, formatNum, formatPercent, formatTime, formatMinutes } from "@/lib/format";
 import { filterBonFeed } from "@/lib/bonFeed";
+import { paymentStatusTotal } from "@/lib/paymentStatus";
 import { formatCardTime, invoiceKey, reconcileCards, cardReconciliationCsvRows } from "@/lib/cardReconciliation";
 import { useCardDecisions } from "@/hooks/useCardDecisions";
 import { useSumupLiveData } from "@/hooks/useSumupLiveData";
@@ -228,7 +229,7 @@ export default function Home() {
     } catch { /* non-blocking */ }
   }
 
-  const { data: summary, isLoading: isSummaryLoading } = useGetUmsatzSummary({
+  const { data: summary, isLoading: isSummaryLoading, isError: isSummaryError } = useGetUmsatzSummary({
     query: { refetchInterval: 10000, queryKey: getGetUmsatzSummaryQueryKey() }
   });
 
@@ -369,6 +370,10 @@ export default function Home() {
     : retainedReconciliation.current?.day === sumup.businessDate ? retainedReconciliation.current.value
       : reconcileCards(sumupData?.transactions ?? [], [], {});
   const sumupExportBlocked = !sumup.disconnected && !canReconcile;
+  const paymentsTotal = paymentStatusTotal(
+    isSummaryError ? undefined : summary,
+    sumup.ready && sumupData ? sumupData.totalAmount : null,
+  );
   const visibleBonpos = filterBonFeed(bonpos, rechnungen, showTablesWithoutInvoice);
   const bonFeedGesamtAlleTransaktionen = visibleBonpos.reduce(
     (sum, position) => sum + (position.brutto ?? 0),
@@ -1076,6 +1081,18 @@ export default function Home() {
                     <span className="font-medium text-sm">Offene Rechnungen</span>
                   </div>
                   <span className="font-mono font-semibold text-lg">{formatEur(summary?.offene)}</span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/10 p-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold">Gesamtsumme</div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Bar + Kreditkarte + offene Rechnungen + eingelöste Gutscheine
+                    </div>
+                    {paymentsTotal === null && <div className="text-[11px] text-amber-400">Aktuelle Zahlungsdaten nicht vollständig verfügbar</div>}
+                  </div>
+                  <span className="font-mono text-lg font-bold text-primary">
+                    {paymentsTotal === null ? "—" : formatEur(paymentsTotal)}
+                  </span>
                 </div>
               </div>
             </div>

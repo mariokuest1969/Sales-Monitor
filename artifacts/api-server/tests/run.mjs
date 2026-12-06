@@ -15,6 +15,7 @@ const testFiles = [
   "historicalReconciliation.test.ts",
   "sumupResilience.test.ts",
   "../../umsatz-monitor/tests/cardReconciliation.test.ts",
+  "../../umsatz-monitor/tests/paymentStatus.test.ts",
 ];
 const outputFiles = testFiles.map((file, index) => path.join(testsDir, `.test-${index}.cjs`));
 const sourceFixture = path.join(testsDir, "dailyArchive.fixture.txt");
