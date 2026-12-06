@@ -9,8 +9,9 @@ export function paymentStatusTotal(summary: PaymentSummary | undefined, cardAmou
   if (!summary || cardAmount === null
     || ![summary.cash, summary.offene, summary.umsatzfrei, cardAmount].every(Number.isFinite)) return null;
   const cash = Math.max(0, summary.cash - cardAmount);
-  // Negative 0%-amounts are redeemed vouchers. Positive tax-free sales are not.
-  const vouchers = Math.max(0, -summary.umsatzfrei);
+  // The restaurant confirmed: negative = redeemed, positive = sold vouchers.
+  // Reverse the signed balance to add redemptions and remove voucher sales.
+  const vouchers = -summary.umsatzfrei;
   return [cash, cardAmount, summary.offene, vouchers]
     .reduce((sum, amount) => sum + Math.round(amount * 100), 0) / 100;
 }

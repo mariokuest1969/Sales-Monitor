@@ -7,8 +7,13 @@ test("payment total adds displayed cash, card, open invoices and redeemed vouche
   assert.equal(paymentStatusTotal({ cash: 150, offene: 25, umsatzfrei: -20 }, 60), 195);
 });
 
-test("positive tax-free sales are not treated as redeemed vouchers", () => {
-  assert.equal(paymentStatusTotal({ cash: 150, offene: 25, umsatzfrei: 20 }, 60), 175);
+test("sold vouchers are deducted from cash, card and open invoices", () => {
+  assert.equal(paymentStatusTotal({ cash: 150, offene: 25, umsatzfrei: 20 }, 60), 155);
+  assert.equal(paymentStatusTotal({ cash: 20, offene: 0, umsatzfrei: 20 }, 0), 0);
+  assert.equal(paymentStatusTotal({ cash: 20, offene: 0, umsatzfrei: 20 }, 20), 0);
+  // A signed voucher balance also handles sales and redemptions on the same day.
+  assert.equal(paymentStatusTotal({ cash: 150, offene: 0, umsatzfrei: 50 - 20 }, 60), 120);
+  assert.equal(paymentStatusTotal({ cash: 150, offene: 0, umsatzfrei: 20 - 50 }, 60), 180);
 });
 
 test("totals retain the cash row's zero floor and add amounts in cents", () => {
