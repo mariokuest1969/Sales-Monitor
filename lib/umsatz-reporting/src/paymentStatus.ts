@@ -9,9 +9,9 @@ export interface PaymentSummary {
 /** The control total uses the same components in the dashboard and all exports. */
 export function paymentStatusTotal(summary: PaymentSummary | undefined, cardAmount: number | null): number | null {
   if (!summary || cardAmount === null
-    || ![summary.cash, summary.offene, summary.voucherSales, summary.voucherRedemptions, cardAmount].every(Number.isFinite)) return null;
+    || ![summary.cash, summary.offene, cardAmount].every(Number.isFinite)) return null;
   const cash = Math.max(0, summary.cash - cardAmount);
-  return [cash, cardAmount, summary.offene, summary.voucherSales!, -summary.voucherRedemptions!]
+  return [cash, cardAmount, summary.offene]
     .reduce((sum, amount) => sum + Math.round(amount * 100), 0) / 100;
 }
 
@@ -20,8 +20,8 @@ export const paymentDecimal = (value: number | null | undefined): string =>
 
 export function voucherCsvRows(summary: PaymentSummary | undefined): string[][] {
   return [
-    ["Gutscheine verkauft (Artikel 9002)", paymentDecimal(summary?.voucherSales), "Wird addiert"],
-    ["Gutscheine eingelöst (Artikel 9003)", paymentDecimal(summary?.voucherRedemptions), "Wird abgezogen"],
+    ["Gutscheine verkauft (Artikel 9002)", paymentDecimal(summary?.voucherSales), "Nur zur Information; nicht in der Gesamtsumme verrechnet"],
+    ["Gutscheine eingelöst (Artikel 9003)", paymentDecimal(summary?.voucherRedemptions), "Nur zur Information; nicht in der Gesamtsumme verrechnet"],
   ];
 }
 
@@ -34,7 +34,7 @@ export function paymentStatusCsvRows(summary: PaymentSummary | undefined, cardAm
     ["Offene Rechnungen", paymentDecimal(summary?.offene)],
     ...voucherCsvRows(summary),
     ["Gesamtsumme Zahlungsstatus", paymentDecimal(paymentStatusTotal(summary, cardAmount)),
-      "Bar + Karte + offene Rechnungen − eingelöste Gutscheine + verkaufte Gutscheine"],
+      "Bar + Karte + offene Rechnungen; ohne zusätzliche Gutscheinverrechnung"],
     ["Kontrollwert Kasse Bar/Karte", paymentDecimal(summary?.cash), "Nicht zusätzlich zur Gesamtsumme addieren"],
   ];
 }

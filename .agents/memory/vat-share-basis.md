@@ -15,14 +15,14 @@ For the daily closing CSV, the user confirmed that vouchers must be separate: to
 
 **How to apply:** Use this basis for both whole-day and time-period percentages, as well as per-invoice percentages in the table-sorted live feed.
 
-The payment-status control total is cash plus card payments plus open invoices MINUS redeemed vouchers PLUS sold vouchers (article 9002).
+The payment-status control total is cash plus card payments plus open invoices, without adding or subtracting vouchers.
 
-**Why:** The user explicitly corrected the direction: “eingelöste gutscheine müssen von der gesamtsumme abgezogen werden und verkaufte, artikel nummer 9002, dazugerechnet werden”. They also confirmed positive tax-free amounts here are exclusively sold vouchers. Do not substitute an accounting-derived opposite convention.
+**Why:** The user replaced the previous signed voucher calculation with “bei der gesamtsumme stimmt etwas nicht, lass die gutscheine bei der berechnung raus”. Positive tax-free amounts here are exclusively sold vouchers.
 
-**How to apply:** Show sales and redemptions separately, including when both occur on the same day, as explicitly requested by the user. Add sales and subtract redemptions exactly once; never additionally apply the net voucher balance. Keep VAT calculations unchanged and never treat missing payment data as zero.
+**How to apply:** Keep sales and redemptions visible separately as information only, also in new exports. Neither amount nor their balance adjusts the payment total. Missing voucher breakdowns must not block that total. Keep VAT calculations unchanged and never treat missing payment data as zero.
 
 Voucher breakdowns must reconcile to the register's signed voucher balance before being presented as reliable.
 
 **Why:** A net balance alone cannot distinguish concurrent sales and redemptions. Incomplete journals or unfamiliar event formats must not silently produce invented amounts.
 
-**How to apply:** Use full-day individual voucher events with cancellation reversals, not the limited live feed. If their net differs from the register's balance, show the breakdown and derived payment total as unavailable.
+**How to apply:** Use full-day individual voucher events with cancellation reversals, not the limited live feed. If their net differs from the register's balance, show the voucher breakdown as unavailable; the independent payment total remains available.

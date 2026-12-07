@@ -51,7 +51,7 @@ export function collectMonthlyJournalRecords(now = new Date()): ArchiveRecord[] 
         summary.voucherSales == null || summary.voucherRedemptions == null
           ? "Aufteilung nicht verfügbar; Einzelbuchungen erklären Kassensaldo nicht vollständig"
           : "Mit Kassensaldo abgeglichen",
-        "Verkäufe addieren; Einlösungen abziehen; Saldo nicht zusätzlich addieren. Momentaufnahme; neueste Version je Tag verwenden.",
+        "Nur zur Information; keine zusätzliche Gutscheinverrechnung in der Gesamtsumme. Momentaufnahme; neueste Version je Tag verwenden.",
       ]));
       const positionCounts = new Map<string, number>();
       for (const item of parseBonpos(Number.MAX_SAFE_INTEGER)) {

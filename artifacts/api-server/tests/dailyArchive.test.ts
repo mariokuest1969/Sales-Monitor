@@ -230,8 +230,8 @@ describe("daily archive safeguards", () => {
     assert.match(entries.get("tagesabschluss_2026-07-31.csv") ?? "", /"17:00–Tagesende"/);
     assert.match(entries.get("tagesabschluss_2026-07-31.csv") ?? "", /"Gutschein \/ steuerfrei \(%\)"/);
     const summaryCsv = entries.get("tagesabschluss_2026-07-31.csv") ?? "";
-    assert.match(summaryCsv, /"Gutscheine verkauft \(Artikel 9002\)";"0,00";"Wird addiert"/);
-    assert.match(summaryCsv, /"Gutscheine eingelöst \(Artikel 9003\)";"0,00";"Wird abgezogen"/);
+    assert.match(summaryCsv, /"Gutscheine verkauft \(Artikel 9002\)";"0,00";"Nur zur Information; nicht in der Gesamtsumme verrechnet"/);
+    assert.match(summaryCsv, /"Gutscheine eingelöst \(Artikel 9003\)";"0,00";"Nur zur Information; nicht in der Gesamtsumme verrechnet"/);
     assert.match(summaryCsv, /"Gesamtsumme Zahlungsstatus";"123,45"/);
     assert.match(entries.get("bon_feed.csv") ?? "", /"Artikel A"/);
     assert.match(entries.get("rechnungsjournal.csv") ?? "", /"Kartenzahlung"/);

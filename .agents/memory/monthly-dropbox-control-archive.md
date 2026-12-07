@@ -11,7 +11,7 @@ The user wants relevant business data in Dropbox, separated by month, in Excel-r
 
 The archive preserves observed or otherwise retrievable data, not data already deleted before observation. Unconfirmed automatic matching suggestions are not financial facts; archived manual decisions retain their revision and exclusions.
 
-Voucher exports must distinguish sales from redemptions and retain the same payment-total signs as the dashboard.
+Voucher exports must distinguish sales from redemptions as information only, without adjusting the payment total, matching the dashboard.
 
 **Why:** The user explicitly requested the export files to follow the separate voucher display and calculation. Existing audit-file layouts must remain readable without rewriting prior history.
 

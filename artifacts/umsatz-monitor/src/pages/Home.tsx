@@ -1043,7 +1043,7 @@ export default function Home() {
                       <div className="min-w-0">
                         <div className="font-medium text-sm">Gutscheine eingelöst</div>
                         <div className="text-[11px] text-muted-foreground">
-                          Artikel 9003 · Wird von der Gesamtsumme abgezogen
+                          Artikel 9003 · Nur zur Information, nicht verrechnet
                         </div>
                       </div>
                     </div>
@@ -1058,7 +1058,7 @@ export default function Home() {
                       <Tag className="w-5 h-5 text-sky-400" />
                       <div>
                         <span className="font-medium text-sm">Gutscheine verkauft · Artikel 9002</span>
-                        <div className="text-[11px] text-muted-foreground">Wird zur Gesamtsumme addiert</div>
+                        <div className="text-[11px] text-muted-foreground">Nur zur Information, nicht verrechnet</div>
                       </div>
                     </div>
                     <span className="font-mono font-semibold text-lg text-sky-400">{summary?.voucherSales == null ? "—" : formatEur(summary.voucherSales)}</span>
@@ -1075,7 +1075,7 @@ export default function Home() {
                   <div className="min-w-0">
                     <div className="text-sm font-semibold">Gesamtsumme</div>
                     <div className="text-[11px] text-muted-foreground">
-                      Bar + Kreditkarte + offene Rechnungen − eingelöste Gutscheine + verkaufte Gutscheine (9002)
+                      Bar + Kreditkarte + offene Rechnungen · ohne zusätzliche Gutscheinverrechnung
                     </div>
                     {summary && (summary.voucherSales == null || summary.voucherRedemptions == null) && (
                       <div className="text-[11px] text-amber-400">Gutscheinaufteilung nicht verfügbar: Einzelbuchungen und Kassensaldo stimmen nicht überein.</div>
